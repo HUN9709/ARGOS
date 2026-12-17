@@ -1,6 +1,6 @@
 # System Controller와 장애 진단
 
-[오프라인 예제](examples/monitor/README.md)는 한 계좌에서 복합 장애와 신규 송신 허가를 재생한다. [대시보드](dashboard.html)의 사건 화면과 프로세스는 서로 독립된 시안이다. 상주 감시기, 실계좌 제어, 외부 진단은 구현 전이다.
+[운영 제어 모듈](modules/controller/README.md)은 거래 모드와 복합 장애에 따른 허가를 관리한다. 상위 앱은 거래 꺼짐으로 시작하며 모의 거래만 켜고 끌 수 있다. 실전 준비 보기는 안내 화면이며 [모드 제어기](modules/controller/modes.py)가 실전 요청을 거부한다. 프로젝트 루트에서 `python -B modules/controller/run.py`로 재생하는 장애와 [대시보드](modules/interface/dashboard.html)의 사건 예시는 실행 중인 앱의 허가를 바꾸지 않는다. 상주 감시기, 실계좌 제어, 외부 진단은 구현 전이다.
 
 ## 감시와 복구
 
@@ -27,7 +27,7 @@
 
 ### 오프라인 확인
 
-[입력 규격과 실행 예](examples/monitor/README.md)에 미확인 주문 → 시세 단절 → 원장 실패 → 시세 복구 시나리오가 있다. 사건 입력과 운영자 제어 메서드는 분리했다. `Monitor.can_send(symbol, generation)`은 감시 허가만 확인한다. `python -B -m unittest discover -s examples/monitor -v`로 만료, 중지 뒤 재개, 중복, 오래된 복구 및 모델별 장애를 확인한다.
+[입력 규격과 실행 예](modules/controller/README.md)에 미확인 주문 → 시세 단절 → 원장 실패 → 시세 복구 시나리오가 있다. 사건 입력과 운영자 제어 메서드는 분리했다. `Monitor.can_send(symbol, generation)`은 감시 허가만 확인한다. `python -B -m unittest discover -s modules/controller -v`로 만료, 중지 뒤 재개, 중복, 오래된 복구 및 모델별 장애를 확인한다.
 
 예제는 단일 프로세스에서 메모리 상태만 유지하며 종목별 매매 판단을 가정한다. 복구 사건은 외부 대조가 완료됐다는 모의 입력이다. 실전에는 신뢰할 수 있는 사건·승인 출처, 영속화, 독립 감시와 대조가 필요하다. PC 전체가 멈추면 이미 접수된 주문이 남을 수 있어 별도 장치와 증권사 앱으로 확인할 절차가 필요하다.
 

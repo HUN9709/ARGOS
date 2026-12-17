@@ -1,6 +1,6 @@
 # 증권사 연결과 운영 설계
 
-개인 계좌를 쓰는 로컬 앱의 설계 초안이다. 실제 API 연결과 주문 기능은 아직 없다. [화면 시안](dashboard.html)에는 키 입력란과 외부 호출을 넣지 않았다.
+현재 [운용 제어 화면](modules/interface/index.html)에서는 로컬 모의 거래만 가능하다. 시작 시 거래는 꺼져 있고 실전 준비 보기를 켜도 [모드 제어기](modules/controller/modes.py)가 실전 전환을 거부한다. 모의 계좌는 1,000만 원으로 시작해 005930을 9만 원 지정가에 1주씩 매수·매도하며 보유 상한은 10주다. 앱 종료 시 초기화되며 [기존 계좌 이력 예시](modules/interface/dashboard.html#portfolio)와 분리돼 있다. 아래 인증과 증권사 연동 절차는 향후 구현할 설계다.
 
 ## 1. 사용자 연결 절차
 
@@ -49,10 +49,11 @@ SDK를 직접 호출하는 곳을 Gateway 아래의 증권사별 어댑터로 �
 
 ### 로컬 검증 범위
 
-[모의 원장](examples/execution/ledger.py)과 [재현 테스트](examples/execution/test_ledger.py)는 표준 라이브러리와 임시 SQLite 파일을 사용한다. 프로젝트 폴더에서 실행한다.
+[모의 원장](modules/trading/ledger.py)과 [재현 테스트](modules/trading/test_ledger.py)는 표준 라이브러리와 임시 SQLite 파일을 사용한다. 프로젝트 폴더에서 실행한다.
 
 ```powershell
-python -B -m unittest discover -s examples/execution
+python -B modules/trading/run.py
+python -B -m unittest discover -s modules/trading
 ```
 
 계좌 하나, 종목 하나, 정수 수량, 지정가와 동일한 체결가, 수수료 0원을 가정한다. `issue`는 판단 시작 시점, `submit`은 모의 명령 기록 시점이다. 최종 허가 `allowed`의 기본값은 거부다. `report`는 주문별 누적 체결을 받고 `reconcile`은 동일 기준 시점의 전체 주문 이력과 순가용액을 받는다. 모의 취소는 자기 전략 주문만 전량 취소한다.

@@ -6,17 +6,26 @@ import sys
 
 def main():
     root = Path(__file__).resolve().parent
-    folders = [p.parent for p in sorted(root.glob("examples/*/test_*.py"))]
-    commands = [[sys.executable, "-B", "-m", "unittest", "discover", "-s",
-                 str(folder.relative_to(root))] for folder in dict.fromkeys(folders + [root / "tests"])]
-    commands.append(["node", "--test"] + [str(p.relative_to(root))
-                                         for p in sorted(root.glob("tests/*.test.js"))])
+    names = ("interface", "controller", "investment", "data", "trading", "ai")
+    commands = []
+    for name in names:
+        folder = root / "modules" / name
+        required = ("run.py", "README.md", "DEVELOPMENT.md", "SCENARIOS.md")
+        if not all((folder / f).is_file() for f in required):
+            sys.exit(f"Incomplete submodule: {name}. Check git submodule status.")
+        if name == "interface":
+            commands.append((folder, ["node", "--test", "tests/recipes.test.js"]))
+        else:
+            if not list(folder.glob("test_*.py")):
+                sys.exit(f"No tests: {name}")
+            commands.append((folder, [sys.executable, "-B", "-m", "unittest", "discover"]))
+    commands.append((root, [sys.executable, "-B", "-m", "unittest", "discover", "-s", "tests"]))
     failures = []
-    for command in commands:
-        print("\n>", *command, flush=True)
+    for folder, command in commands:
+        print("\n>", folder.name, *command, flush=True)
         try:
-            if subprocess.run(command, cwd=root).returncode:
-                failures.append(command[-1])
+            if subprocess.run(command, cwd=folder).returncode:
+                failures.append(folder.name)
         except OSError as exc:
             print(exc, file=sys.stderr)
             failures.append(command[0])

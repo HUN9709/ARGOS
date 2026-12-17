@@ -1,0 +1,18 @@
+[submodule "interface"]
+	path = modules/interface
+	url = ./modules/interface
+[submodule "controller"]
+	path = modules/controller
+	url = ./modules/controller
+[submodule "investment"]
+	path = modules/investment
+	url = ./modules/investment
+[submodule "data"]
+	path = modules/data
+	url = ./modules/data
+[submodule "trading"]
+	path = modules/trading
+	url = ./modules/trading
+[submodule "ai"]
+	path = modules/ai
+	url = ./modules/ai
