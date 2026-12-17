@@ -1,6 +1,6 @@
-# 증권사 연결과 운영 설계
+# ARGOS · 증권사 연결과 운영 설계
 
-현재 [운용 제어 화면](modules/interface/index.html)에서는 로컬 모의 거래만 가능하다. 시작 시 거래는 꺼져 있고 실전 준비 보기를 켜도 [모드 제어기](modules/controller/modes.py)가 실전 전환을 거부한다. 모의 계좌는 1,000만 원으로 시작해 005930을 9만 원 지정가에 1주씩 매수·매도하며 보유 상한은 10주다. 앱 종료 시 초기화되며 [기존 계좌 이력 예시](modules/interface/dashboard.html#portfolio)와 분리돼 있다. 아래 인증과 증권사 연동 절차는 향후 구현할 설계다.
+현재 [운용 제어 화면](modules/argos-interface/index.html)에서는 로컬 모의 거래만 가능하다. 재시작 시 두 종목의 잔고와 체결 이력을 복원하며 거래는 꺼진 상태로 시작한다. [계좌 설정과 모의 가격](README.md)은 [예시 대시보드](modules/argos-interface/dashboard.html#portfolio)와 분리돼 있다. 실전 준비 보기를 켜도 [모드 제어기](modules/argos-controller/modes.py)가 실전 전환을 거부한다. 아래 인증과 증권사 연동 절차는 향후 구현할 설계다.
 
 ## 1. 사용자 연결 절차
 
@@ -49,14 +49,16 @@ SDK를 직접 호출하는 곳을 Gateway 아래의 증권사별 어댑터로 �
 
 ### 로컬 검증 범위
 
-[모의 원장](modules/trading/ledger.py)과 [재현 테스트](modules/trading/test_ledger.py)는 표준 라이브러리와 임시 SQLite 파일을 사용한다. 프로젝트 폴더에서 실행한다.
+통합 앱은 [다종목 원장](modules/argos-trading/portfolio.py)을 사용한다. 두 종목의 매수 자금은 같은 계좌에서 관리하고 매도 가능 수량은 종목별로 검사한다. 화면의 즉시 주문과 30초 지연 주문은 모두 실행 시점에 고정가로 전량 체결한다. 지연 주문은 실행 전에 취소할 수 있으며 미리 자금을 점유하지 않는다. 제출 후의 자금 예약·부분 체결·취소는 모듈 단위로 검증한다.
+
+[단일 종목 예제](modules/argos-trading/ledger.py)와 [재현 테스트](modules/argos-trading/test_ledger.py)는 독립 실행용이다. 프로젝트 루트에서 첫 명령으로 이 예제를 실행하고 두 번째 명령으로 매매 모듈 전체를 검사한다.
 
 ```powershell
-python -B modules/trading/run.py
-python -B -m unittest discover -s modules/trading
+python -B modules/argos-trading/run.py
+python -B -m unittest discover -s modules/argos-trading
 ```
 
-계좌 하나, 종목 하나, 정수 수량, 지정가와 동일한 체결가, 수수료 0원을 가정한다. `issue`는 판단 시작 시점, `submit`은 모의 명령 기록 시점이다. 최종 허가 `allowed`의 기본값은 거부다. `report`는 주문별 누적 체결을 받고 `reconcile`은 동일 기준 시점의 전체 주문 이력과 순가용액을 받는다. 모의 취소는 자기 전략 주문만 전량 취소한다.
+단일 종목 예제는 계좌 하나, 종목 하나, 정수 수량, 지정가와 동일한 체결가, 수수료 0원을 가정한다. `issue`는 판단 시작 시점, `submit`은 모의 명령 기록 시점이다. 최종 허가 `allowed`의 기본값은 거부다. `report`는 주문별 누적 체결을 받고 `reconcile`은 동일 기준 시점의 전체 주문 이력과 순가용액을 받는다. 모의 취소는 자기 전략 주문만 전량 취소한다.
 
 이 예제에는 외부 송신, 실계좌 인증, 실제 API 순번·페이지 수집, 다종목 자금 배분, 정정, 입출금, 비용·결제일 정산이 없다. 실제 연동에는 별도 어댑터 검증과 송신 직전의 독립 권한 검사가 필요하다. SQLite 기록과 외부 API 접수를 하나의 트랜잭션으로 묶을 수 없으므로 미확인 복구 절차를 유지한다.
 

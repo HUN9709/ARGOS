@@ -1,4 +1,4 @@
-# 국내 주식 자동매매 설계 검토
+# ARGOS · 국내 주식 자동매매 설계 검토
 
 > 이 문서는 수정 전 검토 기록이다. 소스 링크는 저장소 분리 이후의 경로로 연결하며 줄 번호와 재현 결과는 당시 버전을 가리킨다. 이후 변경과 검증 범위는 [해결 내역과 실거래 전 통과 조건](RESOLUTION.md)을 참조한다.
 
@@ -12,7 +12,7 @@
 
 ### 1.1 목표 수량과 미체결을 함께 조정하기
 
-**설계** · [ARCHITECTURE.md 90–98](ARCHITECTURE.md), [recipes.js 81–95](modules/interface/recipes.js), [BROKER.md 34–39](BROKER.md)
+**설계** · [ARCHITECTURE.md 90–98](ARCHITECTURE.md), [recipes.js 81–95](modules/argos-interface/recipes.js), [BROKER.md 34–39](BROKER.md)
 
 현재 예시는 보유 8주에 매수 대기 5주, 목표 20주라서 7주를 추가한다. 같은 방향의 대기 주문이 새 목표를 넘는 경우가 빠져 있다. 다음 표는 전략의 기존 매수 주문만 있고 수량과 계좌 상태를 확인한 상황이다.
 
@@ -30,7 +30,7 @@
 
 ### 1.2 주문 명령, 체결 통지, 잔고 조회를 구분하기
 
-**설계** · [ARCHITECTURE.md 35–46](ARCHITECTURE.md), [recipes.js 25–32](modules/interface/recipes.js), [BROKER.md 24–39](BROKER.md)
+**설계** · [ARCHITECTURE.md 35–46](ARCHITECTURE.md), [recipes.js 25–32](modules/argos-interface/recipes.js), [BROKER.md 24–39](BROKER.md)
 
 주문 관리의 출력과 증권사의 입력이 모두 `order.v1`로 표현돼 있다. 주문 상태를 재생할 때 송신 명령과 혼동할 여지가 있다. 증권사 출력 목록에는 접수·거절·정정·취소·결과 미확인이 빠져 있다. 이미 문서에 있는 책임을 다음처럼 인터페이스에 반영한다.
 
@@ -62,7 +62,7 @@
 
 ### 1.4 위험 한도와 주식 수량의 방향을 분리하기
 
-**설계와 부분 재현** · [ARCHITECTURE.md 78–81, 91–93](ARCHITECTURE.md), [recipes.js 85–95](modules/interface/recipes.js), [tests/recipes.test.js 89–98](modules/interface/tests/recipes.test.js)
+**설계와 부분 재현** · [ARCHITECTURE.md 78–81, 91–93](ARCHITECTURE.md), [recipes.js 85–95](modules/argos-interface/recipes.js), [tests/recipes.test.js 89–98](modules/argos-interface/tests/recipes.test.js)
 
 - 보유 비중 15%에서 목표 20%를 제안하고 새 상한이 10%라면 단순 최솟값은 매도 5%p가 된다. 신규 증액 거절과 기존 초과분의 의무 감축을 분리한다. 강제 감축은 자체 근거와 정책을 가진 별도 판단으로 기록한다.
 - 현재 함수에서는 `withinLimits=false`일 때 `REDUCE`도 차단된다. 이 값이 현재 초과를 뜻하는지, 제안 실행 후 위반을 뜻하는지 명세가 필요하다. 예컨대 보유 60주, 한도 55주에서 5주 감축은 위험을 낮춘다. 단, 주문 중지·계좌 불일치·송신 권한 만료를 임의로 우회하지 않는다.
@@ -72,7 +72,7 @@
 
 ### 2.1 종목 후보와 방향 점수의 수명
 
-**재현** · [종목 선정 예제 53–64, 85–120](modules/investment/demo.py), [MODULES.md 55–61](MODULES.md), [recipes.js 14–22, 93–101](modules/interface/recipes.js)
+**재현** · [종목 선정 예제 53–64, 85–120](modules/argos-investment/demo.py), [MODULES.md 55–61](MODULES.md), [recipes.js 14–22, 93–101](modules/argos-interface/recipes.js)
 
 14시 30분을 기준으로 향후 300초를 예측하고, 분석이 8초 걸렸다고 하자. 매매 모델이 정확히 5분마다 한 번 판단한다면 14시 30분 판단에는 답이 도착하지 않았다. 첫 사용 기회는 14시 35분이다.
 
@@ -90,7 +90,7 @@
 
 ### 2.2 SOI 수집 전에 누가 후보를 발견하는가
 
-**설계** · [ARCHITECTURE.md 17–28, 82, 121–130](ARCHITECTURE.md), [recipes.js 35–40](modules/interface/recipes.js)
+**설계** · [ARCHITECTURE.md 17–28, 82, 121–130](ARCHITECTURE.md), [recipes.js 35–40](modules/argos-interface/recipes.js)
 
 첫 실험은 가격·거래량 기준선과 LLM 재평가를 비교한다. 현재 그림은 뉴스 선정 후에야 SOI를 통해 시세 구독을 시작한다. 별도 입력이 없으면 뉴스에서 언급되지 않은 급등 종목을 가격 기준선이 발견할 수 없다. 또한 같은 최종 종목을 단순히 재정렬하면 순차 판단에서 순위가 실제 선택에 반영되지 않을 수 있다.
 
@@ -106,7 +106,7 @@
 
 ### 2.3 구독과 매매가 같은 API 예산을 쓸 때
 
-**공식 제약과 가정** · [BROKER.md 26–32, 47](BROKER.md), [recipes.js 14–18, 37–40](modules/interface/recipes.js)
+**공식 제약과 가정** · [BROKER.md 26–32, 47](BROKER.md), [recipes.js 14–18, 37–40](modules/argos-interface/recipes.js)
 
 - [키움 REST API 안내](https://openapi.kiwoom.com/intro)에 따르면 국내주식 주문과 조회는 계좌별 각각 초당 5회이며, 모의는 같은 TR당 초당 1회 제한도 있다. 계좌별 세션 1개, 세션당 실시간 시세 200종목이다. 실제 연결 전에는 개별 API 한도를 재확인한다.
 - **가정**. 모의에서 준비되지 않은 80종목을 동일한 분봉 조회 TR로 한 번씩 채우면 약 80초 규모다. 모두 동시에 발생한 60초짜리 신호를 제때 처리할 수 없다. 기존 보유·미체결 감시와 주문 확인·취소에 우선순위를 두고, 남은 유효 시간 내에 준비할 수 없는 후보는 사유와 함께 보류한다. 운영·비교 모델은 시세 연결을 공유하고 가상 계좌는 분리한다.
@@ -116,12 +116,12 @@
 
 | 구분 | 확인한 동작과 근거 | 권장 변경 |
 |---|---|---|
-| 재현 · 기본 정책 | [문서 55행](MODULES.md)은 순차, [레시피 19–22, 53행](modules/interface/recipes.js)은 가중이 기본이다. 유효한 매수 제안에 선정 −0.8, 매매 +0.6을 넣으면 순차는 통과하고 가중은 +0.18로 보류한다. | 기본 정책을 한 곳에서 선언한다. 가중 30 대 70은 명시적으로 선택하는 실험 예시로 둔다. |
-| 재현 · 경계값 | [recipes.js 100–104](modules/interface/recipes.js)에서 선정 영향력 0%, 매매 0.199999999 입력이 0.20으로 반올림된 뒤 통과한다. 현재 슬라이더보다 정밀한 입력이다. | 입력 정밀도와 비교 방식을 규격화한다. 표시용 반올림과 판단을 분리한다. |
-| 재현 · 이벤트 파싱 | [monitor.py 19–25, 38–42](modules/controller/monitor.py)는 `{"type":"order_unknown","type":"feed_reconciled"}`에서 복구 검토만 제안한다. [Python JSON 기본 동작](https://docs.python.org/3/library/json.html#repeated-names-within-an-object) 때문에 앞의 차단 사유를 잃는다. 자동 재개가 실행되지는 않는다. | 중복 필드가 있는 입력을 거부하고 오류를 알린다. 같은 검사를 레시피 로더에도 적용한다. |
-| 설계 · 장애 범위 | [운영 명세 11–16](OPS.md)는 시세 단절을 해당 종목으로 한정한다. [예제 43–56](modules/controller/monitor.py)는 대상 없는 신규 주문 차단을 출력하고 `model_error`는 뉴스 분석 실패로만 처리한다. | 사건 ID·발생 순번·모듈·적용 범위를 명시한다. 선정, 매매 판단, 위험 관리의 실패 시 금지할 작업과 유지할 작업을 각각 정한다. |
-| 재현 · 버전 충돌 | [studio.js 8–16, 171–177](modules/interface/studio.js)과 [recipes.js 57–76](modules/interface/recipes.js)에서 같은 v1 이력으로 두 변경을 만들면 둘 다 v2다. 두 탭이 이력을 통째로 쓰면 앞선 변경을 잃을 수 있다. 모델명도 현재 등록부에서 다시 계산한다. | 운영 저장소에서 기준 버전이 일치할 때만 저장한다. 실제 모델·전처리·체크포인트·프롬프트·보정 버전을 확정해 전체 조합을 한 번에 활성화한다. |
-| 가정 · 표시 수치 | [dashboard.html 84, 93–98](modules/interface/dashboard.html)에서 현대차가 오늘 4주 매도 외 변동 없이 10주 남았다면 전일 14주다. 전일 249만 원을 14로 나누면 원 단위 정수 가격이 나오지 않는다. | 전일 현대차 249만 2천 원, 현금 297만 3천 원, 오늘 매도가 19만 8천 원으로 가정하면 기존 전일 총액과 오늘 현금이 맞는다. 장기적으로는 원본 거래에서 표시값을 계산한다. |
+| 재현 · 기본 정책 | [문서 55행](MODULES.md)은 순차, [레시피 19–22, 53행](modules/argos-interface/recipes.js)은 가중이 기본이다. 유효한 매수 제안에 선정 −0.8, 매매 +0.6을 넣으면 순차는 통과하고 가중은 +0.18로 보류한다. | 기본 정책을 한 곳에서 선언한다. 가중 30 대 70은 명시적으로 선택하는 실험 예시로 둔다. |
+| 재현 · 경계값 | [recipes.js 100–104](modules/argos-interface/recipes.js)에서 선정 영향력 0%, 매매 0.199999999 입력이 0.20으로 반올림된 뒤 통과한다. 현재 슬라이더보다 정밀한 입력이다. | 입력 정밀도와 비교 방식을 규격화한다. 표시용 반올림과 판단을 분리한다. |
+| 재현 · 이벤트 파싱 | [monitor.py 19–25, 38–42](modules/argos-controller/monitor.py)는 `{"type":"order_unknown","type":"feed_reconciled"}`에서 복구 검토만 제안한다. [Python JSON 기본 동작](https://docs.python.org/3/library/json.html#repeated-names-within-an-object) 때문에 앞의 차단 사유를 잃는다. 자동 재개가 실행되지는 않는다. | 중복 필드가 있는 입력을 거부하고 오류를 알린다. 같은 검사를 레시피 로더에도 적용한다. |
+| 설계 · 장애 범위 | [운영 명세 11–16](OPS.md)는 시세 단절을 해당 종목으로 한정한다. [예제 43–56](modules/argos-controller/monitor.py)는 대상 없는 신규 주문 차단을 출력하고 `model_error`는 뉴스 분석 실패로만 처리한다. | 사건 ID·발생 순번·모듈·적용 범위를 명시한다. 선정, 매매 판단, 위험 관리의 실패 시 금지할 작업과 유지할 작업을 각각 정한다. |
+| 재현 · 버전 충돌 | [studio.js 8–16, 171–177](modules/argos-interface/studio.js)과 [recipes.js 57–76](modules/argos-interface/recipes.js)에서 같은 v1 이력으로 두 변경을 만들면 둘 다 v2다. 두 탭이 이력을 통째로 쓰면 앞선 변경을 잃을 수 있다. 모델명도 현재 등록부에서 다시 계산한다. | 운영 저장소에서 기준 버전이 일치할 때만 저장한다. 실제 모델·전처리·체크포인트·프롬프트·보정 버전을 확정해 전체 조합을 한 번에 활성화한다. |
+| 가정 · 표시 수치 | [dashboard.html 84, 93–98](modules/argos-interface/dashboard.html)에서 현대차가 오늘 4주 매도 외 변동 없이 10주 남았다면 전일 14주다. 전일 249만 원을 14로 나누면 원 단위 정수 가격이 나오지 않는다. | 전일 현대차 249만 2천 원, 현금 297만 3천 원, 오늘 매도가 19만 8천 원으로 가정하면 기존 전일 총액과 오늘 현금이 맞는다. 장기적으로는 원본 거래에서 표시값을 계산한다. |
 
 **복합 장애 시험**. 미확인 주문 → 시세 단절 → 원장 저장 실패 → 시세 복구 → 브라우저 새로고침 순서로 입력한다. 미확인 주문과 원장 오류가 남아 있는 동안 신규 송신은 0건이어야 한다. 사용자 중지와 장애별 차단 사유는 엔진이 따로 유지하고 해결된 사유만 해제한다. 감시기와 원장의 생존 여부는 원장에 쓰는 로그 외에 독립적으로 확인한다. 현재 화면의 중지 토글과 감시기의 대응 계획은 서로 연결되지 않은 모의 기능이다.
 

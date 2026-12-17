@@ -1,18 +1,18 @@
-[submodule "interface"]
-	path = modules/interface
-	url = ./modules/interface
-[submodule "controller"]
-	path = modules/controller
-	url = ./modules/controller
-[submodule "investment"]
-	path = modules/investment
-	url = ./modules/investment
-[submodule "data"]
-	path = modules/data
-	url = ./modules/data
-[submodule "trading"]
-	path = modules/trading
-	url = ./modules/trading
-[submodule "ai"]
-	path = modules/ai
-	url = ./modules/ai
+[submodule "argos-interface"]
+	path = modules/argos-interface
+	url = ./modules/argos-interface
+[submodule "argos-controller"]
+	path = modules/argos-controller
+	url = ./modules/argos-controller
+[submodule "argos-investment"]
+	path = modules/argos-investment
+	url = ./modules/argos-investment
+[submodule "argos-data"]
+	path = modules/argos-data
+	url = ./modules/argos-data
+[submodule "argos-trading"]
+	path = modules/argos-trading
+	url = ./modules/argos-trading
+[submodule "argos-ai"]
+	path = modules/argos-ai
+	url = ./modules/argos-ai

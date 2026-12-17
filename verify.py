@@ -3,13 +3,14 @@ from pathlib import Path
 import subprocess
 import sys
 
+from argos_modules import REPOSITORIES, directory
+
 
 def main():
     root = Path(__file__).resolve().parent
-    names = ("interface", "controller", "investment", "data", "trading", "ai")
     commands = []
-    for name in names:
-        folder = root / "modules" / name
+    for name in REPOSITORIES:
+        folder = directory(name)
         required = ("run.py", "README.md", "DEVELOPMENT.md", "SCENARIOS.md")
         if not all((folder / f).is_file() for f in required):
             sys.exit(f"Incomplete submodule: {name}. Check git submodule status.")

@@ -2,9 +2,12 @@
 import json
 import unittest
 
-from modules.trading.ledger import ACCOUNT, Ledger, order
-from modules.data.market import paper_price
-from modules.controller.monitor import Monitor
+from argos_modules import load
+
+ledger = load("trading.ledger")
+ACCOUNT, Ledger, order = ledger.ACCOUNT, ledger.Ledger, ledger.order
+paper_price = load("data.market").paper_price
+Monitor = load("controller.monitor").Monitor
 
 
 class IntegrationTests(unittest.TestCase):

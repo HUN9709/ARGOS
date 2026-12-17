@@ -1,14 +1,13 @@
 """Exercise each isolated entry point, cross-repository contracts and local session."""
 import json
-from pathlib import Path
 import subprocess
 import sys
 import unittest
 
-from modules.interface.run import demo as ui_demo
-from stock_app import DEMOS, Session, unique_fields
+from argos_modules import directory, load
+from argos_app import DEMOS, Session, unique_fields
 
-ROOT = Path(__file__).resolve().parents[1]
+ui_demo = load("interface.run").demo
 
 
 class Composition(unittest.TestCase):
@@ -18,7 +17,7 @@ class Composition(unittest.TestCase):
                 args = [sys.executable, "-B", "run.py"]
                 if name == "interface":
                     args.append("--check")
-                actual = subprocess.check_output(args, cwd=ROOT / "modules" / name,
+                actual = subprocess.check_output(args, cwd=directory(name),
                                                  stdin=subprocess.DEVNULL, timeout=20)
                 self.assertEqual(json.loads(actual), json.loads(json.dumps(demo())))
 
@@ -26,9 +25,9 @@ class Composition(unittest.TestCase):
         script = """const R=require('./recipes.js');
         console.log(JSON.stringify(['openai','anthropic'].map((provider,index)=>
           R.recipe('selection',{provider,ttl_seconds:300},index+1))))"""
-        actual = subprocess.check_output(["node", "-e", script], cwd=ROOT / "modules/interface")
+        actual = subprocess.check_output(["node", "-e", script], cwd=directory("interface"))
         for item, filename in zip(json.loads(actual), ("recipe.json", "recipe-claude.json")):
-            fixture = ROOT / "modules/investment" / filename
+            fixture = directory("investment") / filename
             self.assertEqual(item, json.loads(fixture.read_text(encoding="utf-8")))
 
 
@@ -38,7 +37,8 @@ class Modes(unittest.TestCase):
         self.addCleanup(self.app.close)
 
     def run_action(self, action):
-        return self.app.command(action, self.app.revision)["state"]
+        args = dict(symbol="005930", qty=1) if action in ("buy", "sell") else {}
+        return self.app.command(action, self.app.revision, **args)["state"]
 
     def test_paper_stop_and_start_again(self):
         self.assertEqual(self.app.state()["mode"], "off")
@@ -46,7 +46,7 @@ class Modes(unittest.TestCase):
             self.run_action("buy")
         self.run_action("paper")
         self.assertEqual(self.run_action("buy")["cash"], 9910000)
-        self.assertEqual(self.run_action("off")["held"], 1)
+        self.assertEqual(self.run_action("off")["assets"][0]["held"], 1)
         with self.assertRaises(ValueError):
             self.run_action("sell")
         self.run_action("paper")
@@ -67,7 +67,7 @@ class Modes(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.run_action(action)
         self.assertFalse(self.app.state()["live_enabled"])
-        self.assertEqual(self.app.ledger.read()["commands"], [])
+        self.assertEqual(self.app.ledger.snapshot()["count"], 0)
 
     def test_no_duplicate_or_out_of_bounds_orders(self):
         self.run_action("paper")
@@ -76,12 +76,12 @@ class Modes(unittest.TestCase):
         rev = self.app.revision
         self.run_action("buy")
         with self.assertRaises(ValueError):
-            self.app.command("buy", rev)
+            self.app.command("buy", rev, symbol="005930", qty=1)
         for _ in range(9):
             self.run_action("buy")
         with self.assertRaises(ValueError):
             self.run_action("buy")
-        self.assertEqual(self.app.state()["held"], 10)
+        self.assertEqual(self.app.state()["assets"][0]["held"], 10)
         self.assertEqual(self.app.state()["count"], 10)
         with self.assertRaises(ValueError):
             json.loads('{"action":"buy","action":"sell"}', object_pairs_hook=unique_fields)
