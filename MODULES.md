@@ -19,7 +19,18 @@
 
 상위 앱은 [모듈 등록부](argos_modules.py)를 통해 각 저장소의 코드를 불러온다. 예를 들어 `from argos_modules import load`로 가져온 뒤 `load("controller.run").demo()`를 호출하면 `modules/argos-controller/run.py`의 독립 예제와 같은 결과를 얻는다. 통합 계좌에는 [다종목 원장](modules/argos-trading/portfolio.py)을 사용한다.
 
-## 지금 시험할 수 있는 범위
+## 통합 앱의 현재 계약
+
+| 구성 | 역할 |
+|---|---|
+| [로컬 서버](argos_app.py) | 브라우저의 세션과 요청 출처를 확인한다. 트레이 명령과 브라우저 요청을 원장 소유 스레드에서 처리한다. |
+| [모의 매매 엔진](argos_engine.py) | 모드, 실행 식별자, 계좌·설정 버전과 허가 기한을 검사한다. 지연 주문은 메모리에서 한 건만 대기한다. 거래일이 바뀌면 거래를 끈다. |
+| [다종목 원장](modules/argos-trading/DEVELOPMENT.md) | `trade`는 즉시 체결하고 `reserve`는 주문을 접수한다. `fill`, `request_cancel`, `cancel`은 개별 체결·취소 요청·취소 확정을 구분한다. `move_cash`와 `advance_day`는 입출금과 일별 마감을 기록한다. |
+| [로컬 대조](argos_audit.py) | `paper_config`에 시작 상태와 시세·비용 설정을 저장하고 `paper_activity`에 명령과 승인 근거를 기록한다. 별도 메모리 원장에 변경을 재생해 원본과 대조한다. |
+
+통합 화면의 **모의 시나리오**는 현재 모의 계좌를 변경한다. 시세나 비용 설정을 바꾸면 설정 버전이 증가한다. 이미 접수된 주문의 지정가와 비용 요율은 유지된다. 아래 **예시 대시보드**의 레시피와 설정 이력은 이 계좌와 분리돼 있다.
+
+## 예시 대시보드에서 시험할 수 있는 범위
 
 1. [모듈·레시피](modules/argos-interface/dashboard.html#modules)에서 **종목 선정**을 열고 제공자를 Anthropic으로 바꾼다. 같은 사건에 대한 모의 신호와 초안 JSON을 확인한 뒤 **모의 적용**과 **적용본 JSON 저장**을 누른다.
 2. 저장한 파일의 경로를 지정해 `python -B modules/argos-investment/demo.py --recipe "저장한 파일 경로"`로 [종목 선정 예제](modules/argos-investment/README.md)를 실행한다. 두 어댑터가 서로 다른 모의 응답을 `signal.v1`으로 변환한다. 이전 버전을 초안으로 복원한 뒤 다시 적용하면 새 버전으로 남는다.
@@ -37,7 +48,7 @@
 
 ## 교체할 때 유지할 것
 
-초기에는 한 PC에서 매매 엔진의 각 모듈을 코드 단위로 나눈다. 각 모듈을 별도 서버로 띄울 필요는 없다. 감시기와 외부 AI 진단은 장애와 권한을 격리하기 위해 매매 엔진에서 분리한다.
+현재 한 PC에서 매매 엔진의 각 모듈을 코드 단위로 나눈다. 각 모듈을 별도 서버로 띄울 필요는 없다. 독립 감시기와 외부 AI 진단은 향후 매매 엔진과 분리한다.
 
 | 구성 요소 | 책임 | 종목 선정 예시 |
 |---|---|---|
@@ -103,7 +114,7 @@
 
 ## 로컬 테스트
 
-프로젝트 루트에서 Node.js 20 이상과 Python 3.8 이상으로 실행한다. 개별 예제를 포함해 [전체 검증](RESOLUTION.md)을 진행한다.
+프로젝트 루트에서 Node.js 20 이상과 SQLite `serialize()` 및 `deserialize()`를 지원하는 Python 3.11 이상으로 실행한다. 개별 예제를 포함해 [전체 검증](RESOLUTION.md)을 진행한다.
 
 ```powershell
 python -B verify.py

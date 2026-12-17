@@ -1,4 +1,5 @@
 """Package only the six modules and local UI. Run with a build-only environment."""
+import argparse
 import os
 from pathlib import Path
 import subprocess
@@ -13,12 +14,15 @@ def main():
     if sys.platform != "win32":
         raise SystemExit("The Windows executable must be built on Windows.")
     root = Path(__file__).resolve().parent
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", type=Path, default=root, help="Directory for Argos.exe")
+    output = parser.parse_args().output.resolve()
     with tempfile.TemporaryDirectory(prefix="argos-package-") as tmp:
         options = [sys.executable, "-B", "-m", "PyInstaller", "--onefile", "--windowed",
                    "--name", "Argos", "--icon", str(root / "argos.ico"),
                    "--add-data", str(root / "argos.ico") + ";.",
                    "--noupx", "--log-level", "WARN",
-                   "--specpath", tmp, "--workpath", tmp, "--distpath", str(root)]
+                   "--specpath", tmp, "--workpath", tmp, "--distpath", str(output)]
         for module in ENTRIES.values():
             options += ["--hidden-import", module]
         for name in FILES:
