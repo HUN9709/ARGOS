@@ -9,6 +9,7 @@ import time
 
 from argos_audit import PaperJournal
 from argos_modules import load
+from argos_replay import watch
 
 
 ModeController = load("controller.modes").ModeController
@@ -151,6 +152,7 @@ class Session:
                        buyable=self._buyable(k), sellable=0 if k in buying else s["sellable"].get(k, 0))
                   for k, q in self.quotes.items()]
         equity = s["cash"] + sum(row["held"] * row["price"] for row in assets)
+        plan, roles, _ = watch(s, (), (), len(self.quotes))
         p = self.pending
         public = None if p is None else dict(symbol=p.symbol, action=p.action, qty=p.qty, due_at=p.due_at)
         fields = ("cash", "available", "reserved", "realized", "initial_cash", "fees", "count",
@@ -160,6 +162,7 @@ class Session:
         return dict(self.modes.snapshot(), revision=self.revision, review=self.review,
                     pending=public, notice=self.notice, tray=self.tray, exiting=self.exiting,
                     storage=self.storage, assets=assets, equity=equity, events=self.audit.recent(),
+                    soi=dict(plan, roles=roles),
                     fee_bps=self.fee_bps, tax_bps=self.tax_bps, locked=self.locked,
                     reason=self.audit.reason, day_profit=equity-s["previous_close"]-s["daily_flow"],
                     profit=equity-s["initial_cash"]-s["net_flow"], **{k: s[k] for k in fields})

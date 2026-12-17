@@ -14,10 +14,12 @@ import webbrowser
 
 from argos_engine import DEMOS, Session, check_fields
 from argos_modules import directory
+from argos_replay import replay
 
 
 BASE = directory("interface")
-FILES = ("index.html", "app.css", "app.js", "dashboard.html", "recipes.js", "studio.js", "studio.css")
+FILES = ("index.html", "app.css", "app.js", "dashboard.html", "recipes.js", "studio.js", "studio.css",
+         "replay.js", "replay.css")
 TYPES = {".css": "text/css", ".html": "text/html", ".js": "text/javascript"}
 DEFAULT_PORT = 47831
 
@@ -52,6 +54,18 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get("Host") != self.server.host:
             return self.reply(403, {})
+        route, _, query = self.path.partition("?")
+        if route == "/replay":
+            if not self.authorized():
+                return self.reply(403, {})
+            try:
+                report = replay(query, self.server.db)
+            except ValueError:
+                return self.reply(400, dict(error="시나리오, 구독 한도와 관심 종목을 확인하세요."))
+            except (OSError, sqlite3.Error):
+                return self.reply(503, dict(error="전략 재생 기록을 열거나 대조할 수 없습니다."))
+            self.server.last = time.monotonic()
+            return self.reply(200, report)
         if self.path == "/state":
             if not self.authorized():
                 return self.reply(403, {})
@@ -120,6 +134,7 @@ class LocalApp(HTTPServer):
         self.token = secrets.token_urlsafe(32)
         self.last = time.monotonic()
         self.actions = SimpleQueue()
+        self.db = db
         self.tray = None
         try:
             self.app = Session(db)

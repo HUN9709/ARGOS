@@ -38,6 +38,30 @@ flowchart LR
 
 실전 준비 화면은 모의투자를 끈 상태에서만 열린다. 실전 송신은 항상 차단한다. 정적 대시보드와 모듈별 재생 예제는 통합 계좌와 분리돼 있다. 아래 그림의 시세 수집, 외부 AI 분석과 증권사 주문은 향후 개발 범위다.
 
+## 시점별 전략 재생
+
+[전략 재생기](argos_replay.py)가 같은 시장·거래일의 입력을 5분씩 진행한다. 모의 계좌의 필수 감시 대상도 같은 구독 계획 함수로 계산한다. 재생의 계좌, 허가 및 결과는 모의 계좌와 분리한다.
+
+```mermaid
+flowchart LR
+    Feed[발생 · 수집 · 이용 시각] --> Scan[모집단의 확정 5분봉]
+    Scan --> Rank[종가 · 거래량 상위 후보]
+    Rank --> Plan[SOI 구독 계획]
+    Interest[사용자 관심 종목] --> Plan
+    Funds[독립 메모리 원장] -->|보유 · 미체결 · 미확인| Plan
+    Feed --> Stream[체결 중복 제거 · 누락 검사]
+    Stream --> Decision[유지 · 목표 비중 · 제안 누락]
+    Plan --> Decision
+    Decision --> Guard[계좌 위험 · 종목 및 현금 한도]
+    Guard --> Matching[판단 이후 첫 유효 체결]
+    Matching -->|비용 차감| Funds
+    Decision --> Report[모든 판단과 계좌 결과]
+    Funds --> Report
+    Report --> Archive[독립 SQLite 기록 · JSON 내보내기]
+```
+
+시간과 가격의 경계, 계좌 차단 범위, 내보낸 기록의 대조는 [2단계 보고서](PHASE2_VERIFICATION.md)를 따른다.
+
 ## 목표 구성
 
 ```mermaid

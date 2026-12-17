@@ -24,6 +24,10 @@
 | 구성 | 역할 |
 |---|---|
 | [로컬 서버](argos_app.py) | 브라우저의 세션과 요청 출처를 확인한다. 트레이 명령과 브라우저 요청을 원장 소유 스레드에서 처리한다. |
+| [시점 데이터](modules/argos-data/point_in_time.py) | `snapshot`은 이용 가능 시각까지의 봉·뉴스와 중복 제거한 체결, 결손 및 준비 상태를 반환한다. `plan_soi`는 필수 종목을 먼저 배정한다. |
+| [가격·거래량 규칙](modules/argos-investment/baseline.py) | `rank`는 구독을 정하기 전에 전체 모집단을 비교한다. `propose`는 유지·목표 비중·입력 누락을 구분한다. |
+| [체결 재생](modules/argos-trading/execution.py) | `execute`는 격리된 원장에서 한도를 심사하고 판단 후 첫 유효 체결을 적용한다. 종목마다 보류와 주문이 없는 경우도 반환한다. |
+| [전략 재생기](argos_replay.py) | 세션을 확인한 `GET /replay`에서 내장 시나리오만 선택한다. 직접 준비한 데이터는 로컬 명령줄로만 입력한다. [결과와 재현](PHASE2_VERIFICATION.md)을 참조한다. |
 | [모의 매매 엔진](argos_engine.py) | 모드, 실행 식별자, 계좌·설정 버전과 허가 기한을 검사한다. 지연 주문은 메모리에서 한 건만 대기한다. 거래일이 바뀌면 거래를 끈다. |
 | [다종목 원장](modules/argos-trading/DEVELOPMENT.md) | `trade`는 즉시 체결하고 `reserve`는 주문을 접수한다. `fill`, `request_cancel`, `cancel`은 개별 체결·취소 요청·취소 확정을 구분한다. `move_cash`와 `advance_day`는 입출금과 일별 마감을 기록한다. |
 | [로컬 대조](argos_audit.py) | `paper_config`에 시작 상태와 시세·비용 설정을 저장하고 `paper_activity`에 명령과 승인 근거를 기록한다. 별도 메모리 원장에 변경을 재생해 원본과 대조한다. |

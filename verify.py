@@ -15,7 +15,7 @@ def main():
         if not all((folder / f).is_file() for f in required):
             sys.exit(f"Incomplete submodule: {name}. Check git submodule status.")
         if name == "interface":
-            commands.append((folder, ["node", "--test", "tests/recipes.test.js"]))
+            commands.append((folder, ["node", "--test", "tests/recipes.test.js", "tests/replay.test.js"]))
         else:
             if not list(folder.glob("test_*.py")):
                 sys.exit(f"No tests: {name}")
