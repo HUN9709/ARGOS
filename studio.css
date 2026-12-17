@@ -1,0 +1,55 @@
+/* Recipe editor and decision simulator */
+.studio{display:grid;grid-template-columns:260px minmax(0,1fr);gap:20px;align-items:start}
+.module-list{padding:10px;border-radius:14px;border:1px solid #dfe6f0;background:white;max-height:calc(100vh - 195px);min-height:400px;overflow:auto}
+.module-list button{display:flex;width:100%;align-items:center;justify-content:space-between;border-color:transparent;padding:10px 12px}
+.module-list button[aria-pressed=true]{background:#edf3ff;color:#194cac;border-color:#b8d2ff;font-weight:700}
+.module-list .badge{font-size:11px;padding:3px 7px}
+.group{font-size:12px;font-weight:700;color:#597093;padding:12px 12px 6px}
+.editor{min-width:0;display:grid;gap:14px;align-content:start}
+.editor .row h2{margin:0}.editor h2 .badge{vertical-align:middle;margin-left:6px}
+.editor>small{margin:0}
+.editor article,.judge article{padding:24px}
+.editor code,article code{font-family:Consolas,monospace;color:#365486;font-size:13px}
+.editor .right{text-align:right}
+.io,.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}
+.io{border-top:1px solid #e7ecf4;padding-top:12px}
+.io div{overflow-wrap:anywhere}.io small{margin:0 0 4px}
+.fields{margin-bottom:20px}
+.editor label{font-size:13px;font-weight:600;color:#516682}
+.editor select,.split article>select{display:block;width:100%;margin-top:6px;font-size:14px;font-weight:400;color:#152743;min-height:42px}
+.fixture{border-left:3px solid #326edc;background:#f4f8ff;padding:14px 16px;border-radius:4px 10px 10px 4px}
+.fixture p{margin:12px 0 8px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 10px}
+.actions button{font-size:13px;font-weight:600}
+.primary{color:white;background:#2058c5;border-color:#2058c5}.primary:hover{background:#163f92}
+.rollback{border-top:1px solid #e6ecf4;margin-top:12px;padding:12px 0 5px}
+.rollback select{display:inline-block;margin:0;width:auto;min-height:34px}
+.rollback button{font-size:13px}
+#feedback small{color:#1758aa;font-weight:600}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45;background:#182d49;color:#ebf2ff;border-radius:7px;padding:14px;margin-bottom:0}
+.judge{grid-template-columns:minmax(0,1.25fr) minmax(300px,1fr)}
+.judge .row{margin-bottom:10px}
+.judge input[type=range]{display:block;width:100%;accent-color:#2058c5;margin:12px 0;cursor:pointer}
+.slider{display:block;margin-top:20px}.slider b{float:right;color:#2058c5;font-size:16px}
+.verdict{color:#fbd59d;font-size:24px;font-weight:700;margin:16px 0 5px}
+.verdict.pass{color:#65e5c9}
+#result{background:#142e50;color:#eff6ff;border:0;min-height:285px}
+#result small{color:#b7cce7}.score{font-size:36px;line-height:1.1;font-weight:650;letter-spacing:-1px;margin:28px 0 10px;border-top:1px solid #385575;padding-top:16px}
+.steps{line-height:1.8}.steps li::marker{font-weight:bold;color:#2058c5}
+.judge ul{padding-left:18px}
+@media(max-width:1000px){
+ .judge,.studio{grid-template-columns:minmax(0,1fr)}
+ .module-list{display:grid;grid-template-columns:1fr 1fr;min-height:0;max-height:165px}
+ .module-list .group{display:none}.module-list button{padding:7px;font-size:13px}
+ .editor article,.judge article{padding:16px}
+}
+@media(max-width:600px){
+ nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;white-space:normal}
+ nav button{padding:8px 1px;text-align:center;font-size:12px;word-break:keep-all}
+ .io,.fields{grid-template-columns:1fr}.module-list{max-height:148px;padding:4px}
+ .module-list button{padding:6px 4px;font-size:12px}.module-list .badge{font-size:10px;padding:2px 4px}
+ .actions button{padding:8px}.editor .right{text-align:left}
+}
+@media(max-width:420px){
+ nav{grid-template-columns:repeat(3,minmax(0,1fr))}
+}

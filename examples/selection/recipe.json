@@ -1,0 +1,8 @@
+{
+  "module": "selection",
+  "version": 1,
+  "provider": "openai",
+  "model": "gpt-demo",
+  "contract": "signal.v1",
+  "ttl_seconds": 300
+}

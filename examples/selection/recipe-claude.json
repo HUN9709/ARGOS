@@ -1,0 +1,8 @@
+{
+  "module": "selection",
+  "version": 2,
+  "provider": "anthropic",
+  "model": "claude-demo",
+  "contract": "signal.v1",
+  "ttl_seconds": 300
+}
