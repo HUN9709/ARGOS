@@ -112,7 +112,7 @@ def _prints(feeds, at, active, required):
                         yield tick
 
 
-def _frame(ledger, feeds, at, capacity, interests, marks, previous):
+def _frame(ledger, feeds, at, capacity, interests, marks, previous, selector=None):
     # The broad scan consumes a low-frequency bar feed only. Individual subscriptions
     # must separately pass the tick/backfill checks before entering the account.
     views, scan = {}, {}
@@ -122,9 +122,12 @@ def _frame(ledger, feeds, at, capacity, interests, marks, previous):
                                           symbol, at), symbol=symbol, at=at)
         if scan[symbol]["ready"]:
             marks[symbol] = scan[symbol]["bars"][-1]["close"]
-    candidates = baseline.rank(scan, limit=2)
+    candidates = baseline.rank(scan, limit=2) if selector is None else selector.prepare(at, scan)
     before = _account(ledger, marks)
-    plan, roles, required = watch(before, candidates, interests, capacity)
+    pool = candidates if selector is None else candidates + selector.observers
+    plan, roles, required = watch(before, pool, interests, capacity)
+    if selector is not None:
+        roles.update({"선정": candidates, "비교": selector.observers})
     stale = sorted(s for s in required if not views[s]["ready"])
     reason = ""
     if plan["missing"]:
@@ -142,14 +145,19 @@ def _frame(ledger, feeds, at, capacity, interests, marks, previous):
         if not subscribed:
             why = "구독 한도 초과 · 대기" if symbol in plan["waiting"] else "구독 대상 아님"
             decision = dict(intent="missing", target_bps=None, reason=why)
-        identity = f"p2-{at[11:13]}{at[14:16]}-{symbol}"
+        extra = {}
+        prefix = "p2"
+        if selector is not None:
+            prefix = "p3"
+            decision, extra = selector.check(symbol, at, decision, not reason)
+        identity = f"{prefix}-{at[11:13]}{at[14:16]}-{symbol}"
         decisions.append(dict(symbol=symbol, decision_id=identity, **decision))
         sources[symbol] = dict(roles=[label for label, codes in roles.items() if symbol in codes],
                                ready=view["ready"], recovered=symbol in previous and view["ready"],
                                quality=view["reason"], bars=view["bars"][-2:], news=view["news"],
                                gaps=view["gaps"], duplicates=view["duplicates"],
                                ticks=[e["id"] for e in view["ticks"]], candidate=selected,
-                               subscribed=subscribed, reference=marks.get(symbol))
+                               subscribed=subscribed, reference=marks.get(symbol), **extra)
     # No later print is visible to the selection or proposal code above.
     ticks = [] if reason else list(_prints(feeds, at, plan["active"], required))
     results = execution.execute(ledger, at, decisions, dict(marks), ticks, blocked=bool(reason),
@@ -161,10 +169,11 @@ def _frame(ledger, feeds, at, capacity, interests, marks, previous):
         if result["status"] == "filled":
             marks[symbol] = result["price"]
     return dict(plan, at=at, candidates=candidates, blocked=bool(reason), reason=reason,
-                stale=stale, before=before, after=_account(ledger, marks), rows=rows)
+                stale=stale, before=before, after=_account(ledger, marks), rows=rows,
+                **(selector.details if selector is not None else {}))
 
 
-def simulate(dataset, *, scenario="custom", capacity=4, interests=()):
+def simulate(dataset, *, scenario="custom", capacity=4, interests=(), selector=None):
     """One run, one fresh paper ledger. The dataset and all decisions are exportable."""
     _validate(dataset, capacity, interests)
     names, times = dataset["universe"], dataset["times"]
@@ -178,7 +187,7 @@ def simulate(dataset, *, scenario="custom", capacity=4, interests=()):
     with closing(Portfolio(":memory:", initial_cash=INITIAL,
                            clock=lambda: datetime.fromisoformat(times[0]))) as ledger:
         for at in times:
-            frame = _frame(ledger, feeds, at, capacity, interests, marks, previous)
+            frame = _frame(ledger, feeds, at, capacity, interests, marks, previous, selector)
             previous = {r["symbol"] for r in frame["rows"] if not r["ready"]}
             frames.append(frame)
         statement = ledger.statement()

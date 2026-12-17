@@ -13,6 +13,7 @@ ENTRIES = {
         *(repo + ".run" for repo in REPOSITORIES),
         "controller.monitor", "controller.modes", "data.market", "data.point_in_time",
         "investment.baseline", "trading.ledger", "trading.portfolio", "trading.execution",
+        "investment.selection", "data.sources", "ai.providers",
     )
 }
 

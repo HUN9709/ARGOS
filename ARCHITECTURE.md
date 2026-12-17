@@ -62,6 +62,28 @@ flowchart LR
 
 시간과 가격의 경계, 계좌 차단 범위, 내보낸 기록의 대조는 [2단계 보고서](PHASE2_VERIFICATION.md)를 따른다.
 
+## 모델 비교와 레시피 교체
+
+[출처별 수집기](modules/argos-data/sources.py)가 이용 가능 시각을 검사하고 이번 판단에 보이는 근거만 한 사건으로 묶는다. [응답 어댑터](modules/argos-ai/providers.py)의 결과를 [선정 모듈](modules/argos-investment/selection.py)이 공통 후보와 신호로 변환한다. [비교 실행기](argos_compare.py)는 2단계와 같은 가격, 위험 한도, 비용을 적용한다.
+
+```mermaid
+flowchart LR
+    Input[공시 · 뉴스 · SNS] --> Group[시점 검사와 사건 병합]
+    Group --> A[선정 응답]
+    Group --> B[비교 전용 응답]
+    A --> Gate[후보 자격 검사]
+    B --> Observe[비교 기록과 구독 관찰]
+    Gate --> Chart[5분봉 유지 또는 목표 비중]
+    Chart --> Policy[순차 또는 가중 심사]
+    Policy --> Risk[기존 계좌 한도와 체결 검사]
+    Risk --> Paper[독립 실험 계좌]
+    Paper --> Report[판단과 결과]
+    Observe --> Report
+    Report --> History[검증된 적용본과 복원 이력]
+```
+
+모델 비교 탭에서는 사전에 작성한 응답을 쓴다. 별도 [연구 도구](argos_research.py)가 사용자가 지정한 공개 사건 하나를 선택한 공급자 한 곳에서 분석할 수 있다. 실제 응답은 관측 시각이 지난 뒤에만 로컬 시장 자료와 함께 재생한다. 두 경로 모두 기존 모의 계좌에 주문을 전달하지 않는다.
+
 ## 목표 구성
 
 ```mermaid

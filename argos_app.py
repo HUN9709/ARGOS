@@ -15,11 +15,12 @@ import webbrowser
 from argos_engine import DEMOS, Session, check_fields
 from argos_modules import directory
 from argos_replay import replay
+from argos_compare import Comparisons
 
 
 BASE = directory("interface")
 FILES = ("index.html", "app.css", "app.js", "dashboard.html", "recipes.js", "studio.js", "studio.css",
-         "replay.js", "replay.css")
+         "replay.js", "replay.css", "compare.js", "compare.css")
 TYPES = {".css": "text/css", ".html": "text/html", ".js": "text/javascript"}
 DEFAULT_PORT = 47831
 
@@ -55,6 +56,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Host") != self.server.host:
             return self.reply(403, {})
         route, _, query = self.path.partition("?")
+        if self.path == "/compare":
+            return self.comparison()
         if route == "/replay":
             if not self.authorized():
                 return self.reply(403, {})
@@ -86,6 +89,8 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200, content, TYPES[file.suffix])
 
     def do_POST(self):
+        if self.path == "/compare":
+            return self.comparison()
         if (not self.authorized() or self.headers.get("Origin") != self.server.url
                 or self.headers.get("Content-Type") != "application/json" or self.path != "/command"):
             return self.reply(403, {})
@@ -107,6 +112,32 @@ class Handler(BaseHTTPRequestHandler):
             return self.storage_failure()
         except ValueError as exc:
             return self.reply(409, dict(error=str(exc), state=app.state()))
+        self.reply(200, result)
+
+    def comparison(self):
+        if not self.authorized():
+            return self.reply(403, {})
+        body = None
+        if self.command == "POST":
+            if (self.headers.get("Origin") != self.server.url
+                    or self.headers.get("Content-Type") != "application/json"):
+                return self.reply(403, {})
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= 512:
+                    raise ValueError
+                body = json.loads(self.rfile.read(size), object_pairs_hook=unique_fields)
+                if not isinstance(body, dict):
+                    raise ValueError
+            except ValueError:
+                return self.reply(400, dict(error="비교 요청 형식을 확인하세요."))
+        try:
+            result = self.server.comparisons.request(body)
+        except ValueError as exc:
+            return self.reply(409, dict(error=str(exc)))
+        except sqlite3.Error:
+            return self.reply(503, dict(error="모델 변경 기록을 확인할 수 없습니다. 기존 기록을 보존하세요."))
+        self.server.last = time.monotonic()
         self.reply(200, result)
 
     def storage_failure(self):
@@ -135,6 +166,7 @@ class LocalApp(HTTPServer):
         self.last = time.monotonic()
         self.actions = SimpleQueue()
         self.db = db
+        self.comparisons = Comparisons(db)
         self.tray = None
         try:
             self.app = Session(db)
@@ -204,6 +236,7 @@ class LocalApp(HTTPServer):
                     self.tray.set_status(self.app.modes.can_trade("paper"))
                 self.handle_request()
         finally:
+            self.comparisons.close()
             self.app.close()
             if self.tray:
                 self.tray.close()
