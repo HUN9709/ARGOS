@@ -14,6 +14,7 @@ ENTRIES = {
         "controller.monitor", "controller.modes", "data.market", "data.point_in_time",
         "investment.baseline", "trading.ledger", "trading.portfolio", "trading.execution",
         "investment.selection", "data.sources", "ai.providers",
+        "data.lab_data", "ai.learning", "trading.performance",
     )
 }
 

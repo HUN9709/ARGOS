@@ -2,6 +2,12 @@
 
 목표는 종목 선정에 쓰는 GPT를 Claude로 바꿔도 SOI 관리자, 매매 판단, 위험 관리, 주문 코드가 그대로 동작하게 하는 것이다. 같은 원칙을 시세 수집, 매매 모델, 장애 진단에도 적용한다.
 
+## 강화학습 실험 계약
+
+`GET /lab`은 현재 상태와 마지막 실험 요약을 반환한다. `POST /lab`은 입력으로 `{"scenario":"normal"}` 또는 `{"scenario":"gap"}`만 허용한다. 실행 중 같은 앱에서 다시 시작하면 409가 돌아온다. `GET /lab/export?run_id=...`는 원본 JSON을 반환한다. 모든 요청은 앱 세션이 필요하며 시작 명령은 동일 출처만 허용한다.
+
+[데이터](modules/argos-data/lab_data.py)의 시점별 관찰을 [AI](modules/argos-ai/learning.py)가 받아 유지·목표 비중을 제안한다. 위험 정책은 증액을 유지·절반·거절할 수 있다. [체결](modules/argos-trading/execution.py)과 [성과 계산](modules/argos-trading/performance.py)은 학습 모듈 외부에서 처리한다. [사전 기준](PHASE4_PROTOCOL.md)과 함께 실험 버전, 데이터·모델 해시, 시드, 제안·승인·다음 상태를 기록한다. 운영 정책으로 적용하는 API는 없다.
+
 ## 저장소와 화면의 구분
 
 상위 저장소는 다음 **6개 모듈 저장소**의 검증된 커밋을 참조한다. [화면에 표시하는 17개 세부 기능](modules/argos-interface/recipes.js)은 설정과 상태를 설명하기 위한 단위다. 각 기능의 실제 구현 범위는 해당 저장소의 개발 지침과 시나리오에서 확인한다.

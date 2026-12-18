@@ -7,6 +7,8 @@ from pathlib import Path
 from queue import Empty, SimpleQueue
 import secrets
 import sqlite3
+import re
+import zlib
 import sys
 import threading
 import time
@@ -16,11 +18,12 @@ from argos_engine import DEMOS, Session, check_fields
 from argos_modules import directory
 from argos_replay import replay
 from argos_compare import Comparisons
+from argos_lab import Lab
 
 
 BASE = directory("interface")
 FILES = ("index.html", "app.css", "app.js", "dashboard.html", "recipes.js", "studio.js", "studio.css",
-         "replay.js", "replay.css", "compare.js", "compare.css")
+         "replay.js", "replay.css", "compare.js", "compare.css", "lab.js", "lab.css")
 TYPES = {".css": "text/css", ".html": "text/html", ".js": "text/javascript"}
 DEFAULT_PORT = 47831
 
@@ -56,6 +59,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Host") != self.server.host:
             return self.reply(403, {})
         route, _, query = self.path.partition("?")
+        if route in ("/lab", "/lab/export"):
+            return self.laboratory()
         if self.path == "/compare":
             return self.comparison()
         if route == "/replay":
@@ -89,6 +94,8 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200, content, TYPES[file.suffix])
 
     def do_POST(self):
+        if self.path == "/lab":
+            return self.laboratory()
         if self.path == "/compare":
             return self.comparison()
         if (not self.authorized() or self.headers.get("Origin") != self.server.url
@@ -113,6 +120,37 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError as exc:
             return self.reply(409, dict(error=str(exc), state=app.state()))
         self.reply(200, result)
+
+    def laboratory(self):
+        if not self.authorized():
+            return self.reply(403, {})
+        self.server.last = time.monotonic()
+        lab = self.server.lab
+        if self.command == "GET":
+            if self.path == "/lab":
+                return self.reply(200, lab.status())
+            match = re.fullmatch(r"/lab/export\?run_id=([a-f0-9]{32})", self.path)
+            if not match:
+                return self.reply(400, {})
+            try:
+                payload = lab.export(match[1])
+            except (ValueError, OSError, sqlite3.Error, zlib.error, KeyError, TypeError):
+                return self.reply(404, dict(error="실험 기록을 확인할 수 없습니다."))
+            return self.reply(200, payload)
+        if (self.headers.get("Origin") != self.server.url
+                or self.headers.get("Content-Type") != "application/json"):
+            return self.reply(403, {})
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= 128:
+                raise ValueError
+            body = json.loads(self.rfile.read(size), object_pairs_hook=unique_fields)
+            if not isinstance(body, dict) or set(body) != {"scenario"}:
+                raise ValueError
+            state = lab.start(body["scenario"])
+        except ValueError:
+            return self.reply(400,dict(error="실험 조건을 확인하세요."))
+        return self.reply(202,state) if state else self.reply(409,lab.status())
 
     def comparison(self):
         if not self.authorized():
@@ -167,6 +205,7 @@ class LocalApp(HTTPServer):
         self.actions = SimpleQueue()
         self.db = db
         self.comparisons = Comparisons(db)
+        self.lab = Lab(db)
         self.tray = None
         try:
             self.app = Session(db)
@@ -240,6 +279,7 @@ class LocalApp(HTTPServer):
             self.app.close()
             if self.tray:
                 self.tray.close()
+            self.lab.close()
 
 
 def show_existing(silent=False):
