@@ -4,6 +4,18 @@ ARGOS는 Windows용 로컬 모의투자 앱이다. **모의 계좌**에서 두 �
 
 [단계별 개발 계획](DEVELOPMENT_PLAN.md) · [1단계 검증 결과](PHASE1_VERIFICATION.md) · [2단계 검증 결과](PHASE2_VERIFICATION.md) · [3단계 검증 결과](PHASE3_VERIFICATION.md) · [구조도 열기](argos-architecture.html) · [전체 구조](ARCHITECTURE.md) · [계약과 레시피](MODULES.md) · [안전 규칙](BROKER.md) · [장애 대응](OPS.md) · [검증 이력](RESOLUTION.md)
 
+## 저장소 한 번에 받기
+
+[HUN9709/ARGOS](https://github.com/HUN9709/ARGOS)는 6개 모듈을 [Git 서브모듈](.gitmodules)로 참조한다. 7개 모두 비공개이므로 전부 읽을 수 있는 GitHub 계정으로 인증한다. 아래 명령은 소유자 계정으로 복제할 때 사용한다. 다른 계정으로 권한을 받았다면 주소에서 `HUN9709@` 부분을 생략하고 그 계정으로 로그인한다.
+
+```powershell
+git clone --recurse-submodules https://HUN9709@github.com/HUN9709/ARGOS.git
+Set-Location ARGOS
+git submodule status --recursive
+```
+
+일반 `git clone`으로 이미 받았다면 상위 저장소 폴더에서 `git submodule update --init --recursive`를 실행한다. 상위 저장소의 ZIP에는 모듈 소스가 포함되지 않는다. [실행과 검증](#소스-실행과-검증)에 개발 환경과 빌드 방법을 정리했다.
+
 ## 강화학습
 
 **4단계 로컬 평가 완료, 모델 승격 보류.** [평가 기준](PHASE4_PROTOCOL.md) · [검증 결과와 재현 명령](PHASE4_VERIFICATION.md) · [외부 서비스 등록 안내](API_SETUP.md)
@@ -82,12 +94,12 @@ ARGOS는 Windows용 로컬 모의투자 앱이다. **모의 계좌**에서 두 �
 
 | 저장소 | 실행 안내 | 개발 지침 | 검증 시나리오 |
 |---|---|---|---|
-| argos-interface | [화면과 제어](modules/argos-interface/README.md) | [화면 계약](modules/argos-interface/DEVELOPMENT.md) | [화면 시험](modules/argos-interface/SCENARIOS.md) |
-| argos-controller | [모드와 감시](modules/argos-controller/README.md) | [권한과 복구](modules/argos-controller/DEVELOPMENT.md) | [복합 장애](modules/argos-controller/SCENARIOS.md) |
-| argos-investment | [종목 선정](modules/argos-investment/README.md) | [후보와 신호](modules/argos-investment/DEVELOPMENT.md) | [시각 검증](modules/argos-investment/SCENARIOS.md) |
-| argos-data | [시세와 구독](modules/argos-data/README.md) | [시장과 호출 예산](modules/argos-data/DEVELOPMENT.md) | [수집 시험](modules/argos-data/SCENARIOS.md) |
-| argos-trading | [주문 원장](modules/argos-trading/README.md) | [주문과 대조](modules/argos-trading/DEVELOPMENT.md) | [미체결과 재시작](modules/argos-trading/SCENARIOS.md) |
-| argos-ai | [모의 평가](modules/argos-ai/README.md) | [학습과 평가](modules/argos-ai/DEVELOPMENT.md) | [시점별 재생](modules/argos-ai/SCENARIOS.md) |
+| [argos-interface](https://github.com/HUN9709/argos-interface) | [화면과 제어](https://github.com/HUN9709/argos-interface/blob/main/README.md) | [화면 계약](https://github.com/HUN9709/argos-interface/blob/main/DEVELOPMENT.md) | [화면 시험](https://github.com/HUN9709/argos-interface/blob/main/SCENARIOS.md) |
+| [argos-controller](https://github.com/HUN9709/argos-controller) | [모드와 감시](https://github.com/HUN9709/argos-controller/blob/main/README.md) | [권한과 복구](https://github.com/HUN9709/argos-controller/blob/main/DEVELOPMENT.md) | [복합 장애](https://github.com/HUN9709/argos-controller/blob/main/SCENARIOS.md) |
+| [argos-investment](https://github.com/HUN9709/argos-investment) | [종목 선정](https://github.com/HUN9709/argos-investment/blob/main/README.md) | [후보와 신호](https://github.com/HUN9709/argos-investment/blob/main/DEVELOPMENT.md) | [시각 검증](https://github.com/HUN9709/argos-investment/blob/main/SCENARIOS.md) |
+| [argos-data](https://github.com/HUN9709/argos-data) | [시세와 구독](https://github.com/HUN9709/argos-data/blob/main/README.md) | [시장과 호출 예산](https://github.com/HUN9709/argos-data/blob/main/DEVELOPMENT.md) | [수집 시험](https://github.com/HUN9709/argos-data/blob/main/SCENARIOS.md) |
+| [argos-trading](https://github.com/HUN9709/argos-trading) | [주문 원장](https://github.com/HUN9709/argos-trading/blob/main/README.md) | [주문과 대조](https://github.com/HUN9709/argos-trading/blob/main/DEVELOPMENT.md) | [미체결과 재시작](https://github.com/HUN9709/argos-trading/blob/main/SCENARIOS.md) |
+| [argos-ai](https://github.com/HUN9709/argos-ai) | [모의 평가](https://github.com/HUN9709/argos-ai/blob/main/README.md) | [학습과 평가](https://github.com/HUN9709/argos-ai/blob/main/DEVELOPMENT.md) | [시점별 재생](https://github.com/HUN9709/argos-ai/blob/main/SCENARIOS.md) |
 
 ## 소스 실행과 검증
 
@@ -109,21 +121,25 @@ python -B build_windows.py
 
 ## Git 저장소 운영
 
-현재 원본은 로컬에 있다. [Git 서브모듈](https://git-scm.com/docs/git-submodule)의 [상대 경로](.gitmodules)는 이 작업 공간을 원본으로 복제할 때 해당 폴더 안의 6개 저장소를 참조한다. 상위 저장소만 복사하거나 상위 커밋만 백업하면 모듈별 변경 이력이 누락될 수 있다. 로컬 원본을 복제할 때 아래 명령은 **직접 확인한 이 프로젝트 경로에서만** 사용한다. 파일 전송 허용은 이 명령 한 번에만 적용한다.
+상위 저장소는 모듈별 커밋을 고정한다. 모듈의 `main`이 바뀌어도 상위 저장소에서 참조를 갱신할 때까지 기존 버전이 유지된다. 위 모듈 표의 웹 링크는 각 저장소의 `main`을 가리킨다. 고정된 버전의 문서는 복제한 `modules` 폴더에서 볼 수 있다.
+
+다음 명령은 각 저장소의 작업을 커밋하거나 보관한 뒤 상위 저장소의 최신 버전에 맞출 때 사용한다.
 
 ```powershell
-git -c protocol.file.allow=always clone --recurse-submodules . ../ARGOS-copy
-git -C ../ARGOS-copy submodule status
+git pull --ff-only
+git submodule sync --recursive
+git submodule update --init --recursive
+git submodule status --recursive
 ```
 
-개발자는 변경할 저장소에서 브랜치를 만든 뒤 독립 시험과 커밋을 마친다. 상위에서 전체 시험을 통과한 뒤 그 모듈의 경로만 스테이징해 커밋한다. 예를 들어 매매 모듈을 변경한 경우 다음 순서를 따른다.
+새 복제본의 모듈은 커밋을 직접 체크아웃한 상태다. 수정할 모듈에서 작업 브랜치를 만들고 독립 시험과 커밋을 마친다. 해당 커밋을 모듈의 원격 저장소에 먼저 올린 뒤 상위 저장소에서 통합 시험과 참조 갱신을 수행한다. 다음 예시는 매매 모듈의 새 커밋이 원격에 올라간 이후의 절차다.
 
 ```powershell
-git -C modules/argos-trading status
 python -B verify.py
 git diff --submodule=log
 git add modules/argos-trading
 git commit -m "Update tested argos-trading module"
+git push --recurse-submodules=check
 ```
 
-새 복제본의 서브모듈은 상위가 고정한 커밋으로 체크아웃된다. 수정 전 해당 모듈에서 작업 브랜치를 만든다. 모듈 간 계약이 바뀌면 생산자와 소비자 양쪽의 테스트 및 문서를 먼저 맞춘다. 향후 원격 호스팅을 선택하면 각 모듈의 원격 저장소에 해당 커밋을 먼저 제공하고 `git submodule set-url`로 각 경로를 바꾼 다음 `git submodule sync --recursive`와 깨끗한 복제로 확인한다. 현재 외부 원격은 등록하지 않았다.
+최초 GitHub 연결 이전의 상위 커밋은 로컬 경로를 참조한다. 새로 복제할 때는 현재 `main`을 사용한다. 앱 실행 파일, 계좌 DB, API 키는 저장소에 넣지 않는다.

@@ -1,18 +1,18 @@
 [submodule "argos-interface"]
 	path = modules/argos-interface
-	url = ./modules/argos-interface
+	url = ../argos-interface.git
 [submodule "argos-controller"]
 	path = modules/argos-controller
-	url = ./modules/argos-controller
+	url = ../argos-controller.git
 [submodule "argos-investment"]
 	path = modules/argos-investment
-	url = ./modules/argos-investment
+	url = ../argos-investment.git
 [submodule "argos-data"]
 	path = modules/argos-data
-	url = ./modules/argos-data
+	url = ../argos-data.git
 [submodule "argos-trading"]
 	path = modules/argos-trading
-	url = ./modules/argos-trading
+	url = ../argos-trading.git
 [submodule "argos-ai"]
 	path = modules/argos-ai
-	url = ./modules/argos-ai
+	url = ../argos-ai.git
