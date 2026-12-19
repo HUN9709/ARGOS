@@ -21,10 +21,10 @@ ARGOS는 모의 계좌에서 직접 거래하고, 같은 시세에서 매매 규
 
 ## 저장소 한 번에 받기
 
-[HUN9709/ARGOS](https://github.com/HUN9709/ARGOS)는 6개 모듈을 [Git 서브모듈](.gitmodules)로 참조한다. 7개 모두 비공개이므로 전부 읽을 수 있는 GitHub 계정으로 인증한다. 아래 명령은 소유자 계정으로 복제할 때 사용한다. 다른 계정으로 권한을 받았다면 주소에서 `HUN9709@` 부분을 생략하고 그 계정으로 로그인한다.
+[HUN9709/ARGOS](https://github.com/HUN9709/ARGOS)는 6개 모듈을 [Git 서브모듈](.gitmodules)로 참조한다. 7개 저장소가 모두 공개되어 있어 GitHub 로그인 없이 아래 명령으로 전체 소스를 받을 수 있다.
 
 ```powershell
-git clone --recurse-submodules https://HUN9709@github.com/HUN9709/ARGOS.git
+git clone --recurse-submodules https://github.com/HUN9709/ARGOS.git
 Set-Location ARGOS
 git submodule status --recursive
 ```
@@ -135,6 +135,8 @@ python -B build_windows.py
 ```
 
 ## Git 저장소 운영
+
+원본 저장소에 직접 푸시하려면 쓰기 권한이 필요하다. 변경을 제안하려면 수정할 저장소를 포크하고 본인의 포크에 커밋을 푸시한 뒤 원본 저장소에 Pull Request를 연다. 모듈 코드 변경은 해당 모듈 저장소에서 제안한다.
 
 상위 저장소는 모듈별 커밋을 고정한다. 모듈의 `main`이 바뀌어도 상위 저장소에서 참조를 갱신할 때까지 기존 버전이 유지된다. 위 모듈 표의 웹 링크는 각 저장소의 `main`을 가리킨다. 고정된 버전의 문서는 복제한 `modules` 폴더에서 볼 수 있다.
 

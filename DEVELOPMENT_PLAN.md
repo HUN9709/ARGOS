@@ -8,7 +8,7 @@
 
 사용자는 Windows에서 `Argos.exe` 하나를 실행한다. 소스 실행은 상위 저장소에서 `python -B argos_app.py`를 사용한다. 기본은 트레이와 브라우저를 함께 여는 방식이다. [실행 옵션](README.md)에 따라 트레이만 시작하거나 트레이 없이 실행할 수 있다.
 
-개발자는 GitHub의 비공개 모듈 저장소 6개를 독립적으로 관리한다. 상위 저장소 [HUN9709/ARGOS](https://github.com/HUN9709/ARGOS)는 Git 서브모듈로 여섯 커밋을 고정하고 모듈 연결, 통합 시험과 Windows 패키징을 맡는다. [전체 복제](README.md#저장소-한-번에-받기) 후 각 모듈 폴더에서 `python -B run.py`로 독립 예제를 확인한다. 모듈마다 `README.md`는 실행법, `DEVELOPMENT.md`는 책임과 계약, `SCENARIOS.md`는 성공·실패 조건을 다룬다.
+개발자는 GitHub의 공개 모듈 저장소 6개를 독립적으로 관리한다. 상위 저장소 [HUN9709/ARGOS](https://github.com/HUN9709/ARGOS)는 Git 서브모듈로 여섯 커밋을 고정하고 모듈 연결, 통합 시험과 Windows 패키징을 맡는다. [전체 복제](README.md#저장소-한-번에-받기) 후 각 모듈 폴더에서 `python -B run.py`로 독립 예제를 확인한다. 모듈마다 `README.md`는 실행법, `DEVELOPMENT.md`는 책임과 계약, `SCENARIOS.md`는 성공·실패 조건을 다룬다.
 
 | 모듈 | 책임 | 다음 단계에서 제공할 결과 |
 |---|---|---|
