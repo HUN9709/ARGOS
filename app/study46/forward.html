@@ -1,0 +1,67 @@
+<details id="fw-panel">
+  <summary><strong>순차 검증 실험실</strong><span>장기 백테스트</span><small id="fw-status">합성 시세 · 주문 잠금</small></summary>
+  <div class="fw-body">
+    <div class="fw-line"><h2>실험 설계</h2><button type="button" id="fw-refresh">상태 새로고침</button></div>
+    <p>하루 09시 15분부터 09시 55분까지 가상 3종목을 5분마다 관찰합니다. 자료 시드를 고정하면 같은 시세로 설정을 비교할 수 있습니다.</p>
+    <fieldset id="fw-fields" disabled>
+      <div class="fw-line"><label>실험 이름<input id="fw-label" maxlength="48" value="기본 전략 비교"></label>
+        <label>기간 예시<select id="fw-preset">
+          <option value="84">84일 · 기본</option><option value="252">252일 · 1년 규모</option>
+          <option value="756">756일 · 3년 규모</option><option value="1260">1,260일 · 5년 규모</option>
+          <option value="manual">직접 설정</option>
+        </select></label>
+      </div>
+      <div class="fw-grid" id="fw-period">
+        <label>학습 방식<select id="fw-window"><option value="rolling">이동식</option><option value="expanding">확장식</option></select></label>
+      </div>
+      <details class="fw-more"><summary>거래 비용과 평가 기준</summary>
+        <div class="fw-grid" id="fw-options">
+          <label>장 종료 정책<select id="fw-policy"><option value="carry">익일 이월</option><option value="liquidate">당일 청산 시도</option></select></label>
+        </div>
+        <p>1bp는 0.01%p입니다. 비용은 합성 시나리오의 가정입니다. 체결 지연·시장 충격과 장 종료 정책은 평가 원장에 적용합니다.</p>
+      </details>
+    </fieldset>
+    <div class="fw-plan">
+      <div class="fw-line"><strong id="fw-schedule"></strong><span id="fw-budget"></span></div>
+      <div id="fw-ruler" aria-hidden="true"></div>
+      <p id="fw-legend"></p>
+    </div>
+    <p id="fw-frozen"></p>
+    <div class="fw-actions">
+      <button type="button" id="fw-register" disabled>조건 등록</button>
+      <button type="button" class="fw-primary" id="fw-walk" disabled>순차 검증 실행</button>
+      <button type="button" id="fw-cancel" disabled>중지</button>
+    </div>
+    <div id="fw-seal" hidden>
+      <strong>최종 구간 개봉</strong>
+      <p id="fw-warning"></p>
+      <label><input type="checkbox" id="fw-confirm"> 한 번 열면 중지하거나 실패해도 같은 자료의 최종 평가를 다시 할 수 없습니다.</label>
+      <button type="button" id="fw-final" disabled>최종 평가 실행</button>
+    </div>
+    <progress id="fw-progress" max="100" value="0" hidden></progress>
+    <p id="fw-message" role="status"></p><p id="fw-error" role="alert"></p>
+    <section id="fw-results" hidden>
+      <div class="fw-line"><h2 id="fw-title">검증 결과</h2><button type="button" id="fw-export">결과 저장 (JSON)</button></div>
+      <p id="fw-id"></p>
+      <div id="fw-metrics"></div>
+      <p class="fw-note" id="fw-reason"></p>
+      <div id="fw-tabs" role="group" aria-label="검증 결과 상세">
+        <button type="button" data-fw-view="returns">전략별 성과</button>
+        <button type="button" data-fw-view="diagnosis">무거래 진단</button>
+        <button type="button" data-fw-view="risk">위험 비교</button>
+        <button type="button" data-fw-view="folds">검증 구간</button>
+        <button type="button" data-fw-view="trace">계좌 흐름</button>
+      </div>
+      <div id="fw-detail"></div>
+    </section>
+    <section>
+      <div class="fw-line"><h2>실험 이력</h2><button type="button" id="fw-copy" disabled>선택한 설정 불러오기</button></div>
+      <p>실험 등록과 결과 조회는 분리됩니다. 설정을 불러와도 실행 중인 정책은 변경되지 않습니다.</p>
+      <div id="fw-history"></div>
+      <div id="fw-comparison" hidden>
+        <label>현재 결과와 비교할 실행<select id="fw-against"></select></label>
+        <div id="fw-delta"></div>
+      </div>
+    </section>
+  </div>
+</details>

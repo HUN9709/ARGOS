@@ -40,6 +40,9 @@ def _compute(kind, payload, emit):
     if kind == "lab":
         from app.argos_experiment import experiment
         return experiment(progress=emit, **payload)
+    if kind == "forward":
+        from app.argos_forward import experiment
+        return experiment(payload, emit)
     if kind == "study46":
         from app.argos_study46 import experiment
         return experiment(payload, emit)

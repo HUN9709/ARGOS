@@ -163,6 +163,9 @@ GET과 POST 모두 로컬 세션을 요구한다. POST는 같은 출처의 JSON�
 | `GET /study46` | 현재 프로필의 등록 조건, 실행 상태, 최근 요약을 조회한다. |
 | `POST /study46` | 같은 출처의 연구 세션에서 현재 버전 번호와 `register`, `run`, `cancel` 중 하나를 보낸다. 주문·공급자·계좌 필드는 거부한다. |
 | `GET /study46/export?run_id=…` | 연구 프로필과 실행 ID를 대조하고 등록 이력의 체크섬을 검증한 뒤 해당 결과를 내려받는다. |
+| `GET /forward` | [실험 등록부](../../app/argos_registry.py)의 설정·모델 버전·실행 이력·최종 개봉 가능 여부를 조회한다. |
+| `POST /forward` | 같은 출처의 연구 세션과 최신 버전 번호가 필요하다. `register`, `walk`, `final`, `cancel`, `select`만 허용한다. 최종 평가에는 순차 실행 ID와 고정한 모델 구성 지문이 필요하다. |
+| `GET /forward/export?run_id=…` | 세션 권한과 연구 프로필·체크섬을 검증하고 합성 연구 기록 원본을 반환한다. [재계산 도구](../../tools/verify_forward.py)가 기록을 대조한다. |
 
 [표본](../../app/argos_cohort46.py) → [계좌](../../app/argos_ledger46.py) → [선정·매매 비교](../../app/argos_contrast46.py) → [거래일 통계](../../app/argos_stats46.py) 경로가 동작한다. 아래 표는 실자료까지 포함한 최종 계약이다.
 

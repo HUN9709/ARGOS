@@ -35,11 +35,14 @@ from app.argos_export import Export
 from app.argos_newsroom import Newsroom
 from app.argos_studio import Studio
 from app.argos_study46 import Study
+from app.argos_registry import Registry
 
 
 BASE = directory("interface")
 STUDY_BASE = Path(__file__).resolve().parent / "app" / "study46"
-STUDY_FILES = ("panel.html", "panel.css", "panel.js")
+STUDY_FILES = ("panel.html", "panel.css", "panel.js", "forward.html", "forward.css", "forward.js")
+RESEARCH = ("/newsroom", "/studio", "/study46", "/forward")
+EXPORTS = ("/studio/export", "/study46/export", "/forward/export")
 FILES = ("index.html", "app.css", "app.js", "dashboard.html", "recipes.js", "studio.js", "studio.css",
          "replay.js", "replay.css", "compare.js", "compare.css", "lab.js", "lab.css",
          "shadow.js", "shadow.css", "broker.js", "broker.css", "feed.js", "feed.css",
@@ -82,7 +85,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Host") != self.server.host:
             return self.reply(403, {})
         route, _, query = self.path.partition("?")
-        if route in ("/newsroom", "/studio", "/studio/export", "/study46", "/study46/export"):
+        if route in RESEARCH or route in EXPORTS:
             return self.research(route)
         if self.path == "/operations":
             if not self.authorized("paper", "read"):
@@ -130,7 +133,7 @@ class Handler(BaseHTTPRequestHandler):
         name = "index.html" if self.path == "/" else self.path[1:]
         if name == "favicon.ico":
             return self.reply(200, (Path(__file__).parent / "app" / "argos.ico").read_bytes(), "image/x-icon")
-        if name in ("study46/panel.css", "study46/panel.js"):
+        if name in ("study46/panel.css", "study46/panel.js", "study46/forward.css", "study46/forward.js"):
             asset = STUDY_BASE / name.partition("/")[2]
             return self.reply(200, asset.read_bytes(), TYPES[asset.suffix])
         if name not in FILES:
@@ -141,12 +144,15 @@ class Handler(BaseHTTPRequestHandler):
             for tag, fragment in FRAGMENTS.items():
                 content = content.replace(tag, (BASE / fragment).read_bytes())
             anchor = b'<p id="rl-error" class="ops-error" role="alert"></p>'
-            content = content.replace(anchor, anchor + (STUDY_BASE / "panel.html").read_bytes(), 1)
+            panels = b"".join((STUDY_BASE / part).read_bytes() for part in ("forward.html","panel.html"))
+            content = content.replace(anchor, anchor + panels, 1)
             content = content.replace(b"<!--ARGOS_EXTRA_HEAD-->",
                                       b'<link rel="stylesheet" href="research-panels.css">'
                                       b'<script src="research-panels.js" defer></script>'
                                       b'<link rel="stylesheet" href="study46/panel.css">'
-                                      b'<script src="study46/panel.js" defer></script>')
+                                      b'<script src="study46/panel.js" defer></script>'
+                                      b'<link rel="stylesheet" href="study46/forward.css">'
+                                      b'<script src="study46/forward.js" defer></script>')
             content = content.replace(b'content="offline"', b'content="' + self.server.token.encode() + b'"')
         elif name == "dashboard.html":
             # Offer a same-origin shortcut without giving the example dashboard a session token.
@@ -154,7 +160,7 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200, content, TYPES[file.suffix])
 
     def do_POST(self):
-        if self.path in ("/newsroom", "/studio", "/study46"):
+        if self.path in RESEARCH:
             return self.research(self.path)
         if self.path == "/training":
             return self.training()
@@ -202,9 +208,9 @@ class Handler(BaseHTTPRequestHandler):
                              or self.headers.get("Content-Type") != "application/json")):
             return self.reply(403, {})
         worker = getattr(self.server, route.split("/")[1])
-        exporting = route in ("/studio/export", "/study46/export")
+        exporting = route in EXPORTS
         if exporting:
-            match = re.fullmatch(r"/(?:studio|study46)/export\?run_id=([a-f0-9]{32})", self.path)
+            match = re.fullmatch(r"/(?:studio|study46|forward)/export\?run_id=([a-f0-9]{32})", self.path)
             if not match:
                 return self.reply(400, {})
         elif self.path != route:
@@ -511,6 +517,7 @@ class LocalApp(HTTPServer):
             self.newsroom = Newsroom(self.scope, self.app.account["account_id"])
             self.studio = Studio(self.scope, self.app.account["account_id"])
             self.study46 = Study(self.studio)
+            self.forward = Registry(self.studio)
             self.gateway = Gateway(self.scope, self.app.account["account_id"], self.app.interrupt)
             self.feed = Feed(self.scope, self.app.account["account_id"])
             self.comparisons = Comparisons(self.db)
@@ -521,7 +528,7 @@ class LocalApp(HTTPServer):
             self.feed.observer = self.observation
             self.observation.research_active = lambda: any(
                 worker.thread and worker.thread.is_alive()
-                for worker in (self.lab, self.diagnostics, self.studio, self.study46))
+                for worker in (self.lab, self.diagnostics, self.studio, self.study46, self.forward))
         except BaseException:
             self.server_close()
             raise
@@ -541,7 +548,7 @@ class LocalApp(HTTPServer):
 
     def close_research(self):
         if not getattr(self, "research_closed", False):
-            for name in ("newsroom", "study46", "studio"):
+            for name in ("newsroom", "forward", "study46", "studio"):
                 if hasattr(self, name):
                     getattr(self, name).close()
             self.research_closed = True
@@ -658,7 +665,7 @@ class LocalApp(HTTPServer):
         if self.auto_backup:
             from app.argos_backup import automatic
             workers = (self.feed.thread, self.observation.thread, self.export.thread, self.studio.thread,
-                       self.study46.thread,
+                       self.study46.thread, self.forward.thread,
                        getattr(self.newsroom, "thread", None))
             result = (dict(status="failed") if any(t and t.is_alive() for t in workers)
                       else automatic(self.scope))

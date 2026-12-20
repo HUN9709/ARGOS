@@ -45,10 +45,10 @@ class ResearchHTTP(unittest.TestCase):
 
     def test_scope_and_origin(self):
         for route in ["/newsroom","/studio","/studio/export?run_id="+"b"*32,
-                      "/study46","/study46/export?run_id="+"b"*32]:
+                      "/study46","/study46/export?run_id="+"b"*32,"/forward","/forward/export?run_id="+"b"*32]:
             self.request(route, expected=403, **{"X-Argos-Session":""})
             self.request(route, expected=403, Host="example.invalid")
-        for route in ["/newsroom","/studio","/study46"]:
+        for route in ["/newsroom","/studio","/study46","/forward"]:
             self.request(route, {}, 403, Origin="https://example.invalid")
             self.request(route, {}, 403, **{"Content-Type":"text/plain"})
             self.request(route+"?action=buy", expected=400)
@@ -57,9 +57,11 @@ class ResearchHTTP(unittest.TestCase):
         self.request("/studio/export?run_id="+"b"*32, expected=409)
         self.request("/study46/export?run_id=../../bad", expected=400)
         self.request("/study46/export?run_id="+"b"*32, expected=409)
+        self.request("/forward/export?run_id=../../bad", expected=400)
+        self.request("/forward/export?run_id="+"b"*32, expected=409)
 
     def test_strict_json_and_no_order_fields(self):
-        for route in ["/newsroom","/studio","/study46"]:
+        for route in ["/newsroom","/studio","/study46","/forward"]:
             for raw in ['[]','{"action":"clear","action":"train"}','{"revision":NaN}','x'*16385]:
                 self.request(route, raw, 400)
             for key in ("qty","order","model_key","token","url","target","account"):
