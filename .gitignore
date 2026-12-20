@@ -10,8 +10,9 @@ __pycache__/
 *.sqlite*
 *.key
 *.pem
-*_appkey.txt
-*_appsecret.txt
+*_appkey*.txt
+*_appsecret*.txt
+*_secretkey*.txt
 secrets/
 local/
 build/

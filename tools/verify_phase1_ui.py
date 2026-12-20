@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @contextmanager
-def isolated_app(binary, browser):
+def isolated_app(binary, browser, *, profile_args=()):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -26,7 +26,7 @@ def isolated_app(binary, browser):
     folder = binary.parent
     env = dict(os.environ, LOCALAPPDATA=str(folder), TMP=str(folder), TEMP=str(folder))
     env.pop("PYTHONPATH", None)
-    proc = subprocess.Popen([str(binary), "--headless", "--port", str(port)],
+    proc = subprocess.Popen([str(binary), "--headless", "--port", str(port), *profile_args],
                             env=env, cwd=folder, creationflags=subprocess.CREATE_NO_WINDOW)
     page = browser.new_page(viewport={"width": 1380, "height": 1024})
     page.set_default_timeout(6500)

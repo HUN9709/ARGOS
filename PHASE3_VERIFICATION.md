@@ -77,7 +77,9 @@ python -B argos_research.py capture --records .\records.json --event-id EVENT_ID
 
 `EVENT_ID`는 입력의 실제 사건 식별자로 바꾼다. `--provider anthropic`은 별도 호출이다. 각 명령은 단일 공급자에 한 번만 전송한다. [OpenAI Responses](https://developers.openai.com/api/reference/resources/responses/methods/create)와 [Anthropic Messages](https://platform.claude.com/docs/en/api/messages/create) 규격을 참고했다. 등록된 모델 ID는 [어댑터](modules/argos-ai/providers.py)에 있다. 실서비스 키 유효성, 계정별 모델 접근, 과금과 실제 응답 호환성은 검증하지 않았다.
 
-다음 재생 명령은 네트워크 없이 실행한다. [2단계 시장 자료](PHASE2_VERIFICATION.md)의 `dataset` 객체와 저장된 응답을 사용하며 분석 결과를 실제 수신 시각보다 앞선 판단에 적용하지 않는다. 과거 사건을 오늘 외부에서 분석해 과거 시점 결과로 사용하는 방식은 허용하지 않는다.
+다음 재생 명령은 네트워크 없이 실행한다. [2단계 시장 자료](PHASE2_VERIFICATION.md)의 `dataset` 객체와 저장된 응답을 사용하며 기록된 수신 시각을 기준으로 판단한다. 과거 사건을 오늘 외부에서 분석해 과거 시점 결과로 사용하는 방식은 허용하지 않는다.
+
+> **이전 형식의 한계** 3단계 캡처는 초 미만을 버려 마감 직후 같은 초에 받은 응답이 정각 판단에 포함될 수 있었다. [4.5.1 검증](PHASE451_VERIFICATION.md)에서 새 캡처에 마이크로초까지 보존하고, 구버전의 수신 순서를 확인할 수 없는 구간은 엄격 평가에서 제외했다.
 
 ```powershell
 python -B argos_research.py replay --market .\dataset.json --responses .\answer.json --provider openai --output .\recorded.json

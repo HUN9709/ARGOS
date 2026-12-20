@@ -11,10 +11,10 @@ ENTRIES = {
     key: "modules.argos-" + key
     for key in (
         *(repo + ".run" for repo in REPOSITORIES),
-        "controller.monitor", "controller.modes", "data.market", "data.point_in_time",
-        "investment.baseline", "trading.ledger", "trading.portfolio", "trading.execution",
+        "controller.monitor", "controller.modes", "controller.scope", "data.market", "data.point_in_time",
+        "investment.baseline", "trading.ledger", "trading.portfolio", "trading.execution", "trading.broker",
         "investment.selection", "data.sources", "ai.providers",
-        "data.lab_data", "ai.learning", "trading.performance",
+        "data.lab_data", "data.kiwoom", "data.quote_tape", "ai.learning", "trading.performance",
     )
 }
 

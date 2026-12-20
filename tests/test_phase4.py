@@ -248,6 +248,12 @@ class Experiments(unittest.TestCase):
             call('{"scenario":"normal","scenario":"gap"}',400)
             call('{"scenario":"custom"}',400)
             call('{"scenario":"normal","live":true}',400)
+            for timing in (None, False, {"wait_ms":-1}, {"compute_ms":True},
+                           {"cutoff_seq":-1}, {"wait_ms":300000}, {"unknown":0}):
+                call(json.dumps(dict(scenario="delay", timing=timing)),400)
+            call(path="/lab?run_id=../",status=400)
+            call(path="/lab?run_id="+"a"*32,status=404)
+            call(path="/lab?run_id="+"a"*32,status=403,token="")
             call(path="/lab/export?run_id=../",status=400)
             self.assertEqual(call()["status"],"idle")
             with patch("argos_lab.experiment",side_effect=job):

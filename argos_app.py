@@ -19,11 +19,16 @@ from argos_modules import directory
 from argos_replay import replay
 from argos_compare import Comparisons
 from argos_lab import Lab
+from argos_scope import open_scope
+from argos_diagnostics import Diagnostics
+from argos_gateway import Gateway
+from argos_feed import Feed
 
 
 BASE = directory("interface")
 FILES = ("index.html", "app.css", "app.js", "dashboard.html", "recipes.js", "studio.js", "studio.css",
-         "replay.js", "replay.css", "compare.js", "compare.css", "lab.js", "lab.css")
+         "replay.js", "replay.css", "compare.js", "compare.css", "lab.js", "lab.css",
+         "shadow.js", "shadow.css", "broker.js", "broker.css", "feed.js", "feed.css")
 TYPES = {".css": "text/css", ".html": "text/html", ".js": "text/javascript"}
 DEFAULT_PORT = 47831
 
@@ -50,21 +55,32 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def authorized(self):
+    def authorized(self, purpose, operation):
         token = self.headers.get("X-Argos-Session", "")
         return (self.headers.get("Host") == self.server.host and token.isascii()
-                and secrets.compare_digest(token, self.server.token))
+                and secrets.compare_digest(token, self.server.token)
+                and self.server.scope.permits(purpose, operation))
 
     def do_GET(self):
         if self.headers.get("Host") != self.server.host:
             return self.reply(403, {})
         route, _, query = self.path.partition("?")
+        if route == "/feed":
+            return self.market_feed()
+        if self.path == "/gateway":
+            return self.broker_exercise()
+        if self.path == "/scope":
+            if not self.authorized("paper","read"):
+                return self.reply(403, {})
+            return self.reply(200, self.server.scope.public())
+        if route in ("/shadow", "/shadow/export"):
+            return self.diagnostics()
         if route in ("/lab", "/lab/export"):
             return self.laboratory()
         if self.path == "/compare":
             return self.comparison()
         if route == "/replay":
-            if not self.authorized():
+            if not self.authorized("research","experiment"):
                 return self.reply(403, {})
             try:
                 report = replay(query, self.server.db)
@@ -75,7 +91,7 @@ class Handler(BaseHTTPRequestHandler):
             self.server.last = time.monotonic()
             return self.reply(200, report)
         if self.path == "/state":
-            if not self.authorized():
+            if not self.authorized("paper","read"):
                 return self.reply(403, {})
             try:
                 self.server.touch()
@@ -91,14 +107,23 @@ class Handler(BaseHTTPRequestHandler):
         content = file.read_bytes()
         if name == "index.html":
             content = content.replace(b'content="offline"', b'content="' + self.server.token.encode() + b'"')
+        elif name == "dashboard.html":
+            # Offer a same-origin shortcut without giving the example dashboard a session token.
+            content = content.replace(b'data-launcher="standalone"', b'data-launcher="app"', 1)
         self.reply(200, content, TYPES[file.suffix])
 
     def do_POST(self):
+        if self.path == "/feed":
+            return self.market_feed()
+        if self.path == "/gateway":
+            return self.broker_exercise()
+        if self.path == "/shadow":
+            return self.diagnostics()
         if self.path == "/lab":
             return self.laboratory()
         if self.path == "/compare":
             return self.comparison()
-        if (not self.authorized() or self.headers.get("Origin") != self.server.url
+        if (not self.authorized("paper","command") or self.headers.get("Origin") != self.server.url
                 or self.headers.get("Content-Type") != "application/json" or self.path != "/command"):
             return self.reply(403, {})
         app = self.server.app
@@ -115,20 +140,123 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self.server.touch()
             result = app.command(**body)
+            if body["action"] in ("off", "exit"):
+                self.server.pause_gateway()
         except sqlite3.Error:
             return self.storage_failure()
         except ValueError as exc:
             return self.reply(409, dict(error=str(exc), state=app.state()))
         self.reply(200, result)
 
+    def market_feed(self):
+        post = self.command == "POST"
+        if (not self.authorized("feed", "collect" if post else "read")
+                or post and (self.headers.get("Origin") != self.server.url
+                             or self.headers.get("Content-Type") != "application/json")):
+            return self.reply(403, {})
+        query = re.fullmatch(r"/feed(?:\?run_id=([a-f0-9]{32}))?", self.path)
+        if not query:
+            return self.reply(400, {})
+        feed = self.server.feed
+        self.server.last = time.monotonic()
+        if post:
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= 1024:
+                    raise ValueError
+                body = json.loads(self.rfile.read(size), object_pairs_hook=unique_fields)
+            except (ValueError, RecursionError):
+                return self.reply(400, dict(error="시세 요청을 확인하세요."))
+        try:
+            account = self.server.app.account
+            if not post:
+                return self.reply(200, feed.state(account, query[1]))
+            try:
+                state = feed.command(account, body)
+            except ValueError as error:
+                return self.reply(409, dict(error=str(error), state=feed.state(account)))
+            return self.reply(202 if state["busy"] else 200, state)
+        except (sqlite3.Error, OSError, ValueError, KeyError, TypeError):
+            return self.reply(503, dict(error="시세 기록을 확인할 수 없습니다."))
+
+    def broker_exercise(self):
+        post = self.command == "POST"
+        if (not self.authorized("gateway", "simulate" if post else "read")
+                or post and (self.headers.get("Origin") != self.server.url
+                             or self.headers.get("Content-Type") != "application/json")):
+            return self.reply(403, {})
+        gateway = self.server.gateway
+        self.server.last = time.monotonic()
+        if post:
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= 512:
+                    raise ValueError
+                payload = json.loads(self.rfile.read(size), object_pairs_hook=unique_fields)
+            except ValueError:
+                return self.reply(400, dict(error="시험 요청을 확인하세요."))
+        try:
+            try:
+                result = gateway.command(payload) if post else gateway.state()
+            except ValueError as error:
+                return self.reply(409, dict(error=str(error), state=gateway.state()))
+        except sqlite3.Error:
+            return self.reply(503, dict(error="증권사 시험 기록을 열 수 없어 송신을 중지했습니다."))
+        return self.reply(200, result)
+
+    def diagnostics(self):
+        if not self.authorized("research","experiment" if self.command == "POST" else "read"):
+            return self.reply(403, {})
+        worker = self.server.diagnostics
+        self.server.last = time.monotonic()
+        if self.command == "GET":
+            query = re.fullmatch(r"/shadow(?:\?run_id=([a-f0-9]{32}))?", self.path)
+            if query:
+                return self.reply(200, worker.status(query[1]))
+            match = re.fullmatch(r"/shadow/export\?run_id=([a-f0-9]{32})", self.path)
+            if not match:
+                return self.reply(400, {})
+            try:
+                payload = worker.export(match[1])
+            except (ValueError, OSError, sqlite3.Error, KeyError, TypeError, zlib.error):
+                return self.reply(404, dict(error="진단 원본을 확인할 수 없습니다."))
+            return self.reply(200, payload)
+        if (self.headers.get("Origin") != self.server.url
+                or self.headers.get("Content-Type") != "application/json"):
+            return self.reply(403, {})
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= 256:
+                raise ValueError
+            options = json.loads(self.rfile.read(size), object_pairs_hook=unique_fields)
+            state = worker.start(options)
+        except ValueError:
+            return self.reply(400, dict(error="실험 조건을 확인하세요."))
+        return self.reply(202,state) if state else self.reply(409,worker.status())
+
     def laboratory(self):
-        if not self.authorized():
+        if not self.authorized("research","experiment" if self.command == "POST" else "read"):
             return self.reply(403, {})
         self.server.last = time.monotonic()
         lab = self.server.lab
         if self.command == "GET":
-            if self.path == "/lab":
-                return self.reply(200, lab.status())
+            query = re.fullmatch(r"/lab(?:\?run_id=([a-f0-9]{32}))?", self.path)
+            if query:
+                state = lab.status()
+                if state["status"] != "running":
+                    try:
+                        state["recent"] = lab.recent()
+                        if query[1]:
+                            report = lab.read_summary(query[1])
+                            if not report:
+                                return self.reply(404, {})
+                            state.update(status="done", report=report, progress=100,
+                                         message="저장된 실험", error="")
+                    except (ValueError, OSError, sqlite3.Error, KeyError, TypeError):
+                        if query[1]:
+                            return self.reply(404, dict(error="이전 실험을 읽을 수 없습니다."))
+                        state["recent"] = []
+                return self.reply(200, state)
             match = re.fullmatch(r"/lab/export\?run_id=([a-f0-9]{32})", self.path)
             if not match:
                 return self.reply(400, {})
@@ -142,18 +270,19 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(403, {})
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size <= 128:
+            if not 0 < size <= 256:
                 raise ValueError
             body = json.loads(self.rfile.read(size), object_pairs_hook=unique_fields)
-            if not isinstance(body, dict) or set(body) != {"scenario"}:
+            if (not isinstance(body, dict) or set(body) not in ({"scenario"}, {"scenario", "timing"})
+                    or not isinstance(body.get("timing", {}), dict)):
                 raise ValueError
-            state = lab.start(body["scenario"])
+            state = lab.start(body["scenario"], body.get("timing"))
         except ValueError:
             return self.reply(400,dict(error="실험 조건을 확인하세요."))
         return self.reply(202,state) if state else self.reply(409,lab.status())
 
     def comparison(self):
-        if not self.authorized():
+        if not self.authorized("research","experiment" if self.command == "POST" else "read"):
             return self.reply(403, {})
         body = None
         if self.command == "POST":
@@ -195,7 +324,7 @@ class LocalApp(HTTPServer):
     """One request at a time. Keep the SQLite owner on the same thread."""
     allow_reuse_address = False
 
-    def __init__(self, port, db=":memory:"):
+    def __init__(self, port, db=":memory:", *, owner="local", account="default"):
         super().__init__(("127.0.0.1", port), Handler)
         self.host = "127.0.0.1:" + str(self.server_port)
         self.url = "http://" + self.host
@@ -203,12 +332,16 @@ class LocalApp(HTTPServer):
         self.token = secrets.token_urlsafe(32)
         self.last = time.monotonic()
         self.actions = SimpleQueue()
-        self.db = db
-        self.comparisons = Comparisons(db)
-        self.lab = Lab(db)
         self.tray = None
         try:
-            self.app = Session(db)
+            self.scope = open_scope(db, owner=owner, account=account)
+            self.db = self.scope.db
+            self.app = Session(self.db)
+            self.gateway = Gateway(self.scope, self.app.account["account_id"], self.app.interrupt)
+            self.feed = Feed(self.scope, self.app.account["account_id"])
+            self.comparisons = Comparisons(self.db)
+            self.lab = Lab(self.db)
+            self.diagnostics = Diagnostics(self.scope, self.app.account["account_id"])
         except BaseException:
             self.server_close()
             raise
@@ -237,14 +370,24 @@ class LocalApp(HTTPServer):
             if action == "open":
                 webbrowser.open(self.url)
             elif action in ("pause", "exit"):
+                self.pause_gateway()
                 self.app.command("exit" if action == "exit" else "off", self.app.revision)
                 if action == "exit":
                     return
                 self.app.interrupt.clear()
 
+    def pause_gateway(self):
+        try:
+            self.gateway.pause("앱에서 송신 중지")
+        except sqlite3.Error:
+            self.gateway.stop()
+
     def _start_tray(self):
         from argos_tray import Tray
-        tray = Tray(Path(__file__).with_name("argos.ico"), self.enqueue)
+        label = ""
+        if str(self.db) != str(default_database()):
+            label = f"{self.scope.owner} / {self.scope.account} · {self.scope.scope_id[:6]}"
+        tray = Tray(Path(__file__).with_name("argos.ico"), self.enqueue, label=label)
         try:
             tray.start()
         except OSError:
@@ -269,17 +412,26 @@ class LocalApp(HTTPServer):
                 try:
                     self.app.tick()
                 except sqlite3.Error:
+                    self.pause_gateway()
                     self.app.stop("모의 계좌 조회 오류로 거래를 중지했습니다.")
                     self.app.revision += 1
+                try:
+                    self.gateway.tick()
+                except sqlite3.Error:
+                    self.gateway.stop()
+                self.feed.sync(self.app.account)
                 if self.tray:
-                    self.tray.set_status(self.app.modes.can_trade("paper"))
+                    self.tray.set_status(self.app.modes.can_trade("paper") or self.gateway.enabled)
                 self.handle_request()
         finally:
+            self.feed.close()
+            self.gateway.close()
             self.comparisons.close()
             self.app.close()
             if self.tray:
                 self.tray.close()
             self.lab.close()
+            self.diagnostics.close()
 
 
 def show_existing(silent=False):
@@ -304,23 +456,31 @@ def main():
     mode.add_argument("--headless", action="store_true", help="Run without a browser or system tray.")
     mode.add_argument("--tray", action="store_true", help="Start in the Windows tray only.")
     mode.add_argument("--no-tray", action="store_true", help="Use only the browser.")
-    parser.add_argument("--port", type=int, default=DEFAULT_PORT)
+    parser.add_argument("--port", type=int)
+    parser.add_argument("--owner", default="local", help="Local profile alias. Not a login or key.")
+    parser.add_argument("--account", default="default", help="Paper account alias, not a broker account number.")
     parser.add_argument("--db", default=default_database(),
                         help="Path to the local ARGOS paper account, or :memory: to discard it on exit.")
     args = parser.parse_args()
+    default_profile = ((args.owner, args.account) == ("local", "default")
+                       and str(args.db) == str(default_database()))
+    if args.port is None:
+        args.port = DEFAULT_PORT if (args.owner, args.account) == ("local", "default") else 0
     tray = sys.platform == "win32" and not (args.headless or args.no_tray)
     try:
-        with LocalApp(args.port, args.db) as server:
+        with LocalApp(args.port, args.db, owner=args.owner, account=args.account) as server:
             server.run(not args.headless and not (tray and args.tray), tray=tray)
-    except (OSError, sqlite3.Error) as exc:
+    except (OSError, sqlite3.Error, ValueError) as exc:
         if args.headless or sys.platform != "win32":
             raise
-        if (tray and args.port == DEFAULT_PORT and getattr(exc, "winerror", None) == 10048
+        if (tray and default_profile and args.port == DEFAULT_PORT and getattr(exc, "winerror", None) == 10048
                 and show_existing(args.tray)):
             return
         import ctypes
         message = ("모의 계좌 파일을 열 수 없습니다. 파일과 저장 위치를 확인하세요."
                    if isinstance(exc, sqlite3.Error) else "앱 실행 상태, 저장 폴더와 로컬 포트를 확인하세요.")
+        if isinstance(exc, ValueError):
+            message = "프로필 별칭과 계좌 저장 경로를 확인하세요."
         ctypes.windll.user32.MessageBoxW(0, message, "ARGOS", 48)
         raise SystemExit(1)
 

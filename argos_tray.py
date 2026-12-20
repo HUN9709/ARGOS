@@ -31,7 +31,8 @@ def _bind(dll, name, result, *args):
 
 
 class Tray:
-    def __init__(self, icon_path, on_action):
+    def __init__(self, icon_path, on_action, *, label=""):
+        self._title = "ARGOS · " + label if label else "ARGOS"
         self._icon_path = os.path.abspath(icon_path)
         self._on_action = on_action
         self._paper = False
@@ -140,7 +141,7 @@ class Tray:
         last_click = 0.0
 
         def update(operation):
-            icon.szTip = "ARGOS · " + ("모의투자 켜짐" if self._paper else "거래 꺼짐")
+            icon.szTip = self._title + " · " + ("모의투자 켜짐" if self._paper else "거래 꺼짐")
             return notify(operation, C.byref(icon))
 
         @wnd_proc
@@ -182,7 +183,7 @@ class Tray:
             icon.hIcon = load_image(None, self._icon_path, 1, 0, 0, 0x50)  # ICON, FILE | DEFAULTSIZE
             if not icon.hIcon:
                 raise C.WinError(C.get_last_error())
-            hwnd = create(0, CLASS_NAME, "ARGOS", 0, 0, 0, 0, 0, None, None, instance, None)
+            hwnd = create(0, CLASS_NAME, self._title, 0, 0, 0, 0, 0, None, None, instance, None)
             if not hwnd:
                 raise C.WinError(C.get_last_error())
             self.hwnd = icon.hWnd = hwnd

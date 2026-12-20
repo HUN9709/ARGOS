@@ -13,6 +13,9 @@ from argos_modules import ENTRIES
 def main():
     if sys.platform != "win32":
         raise SystemExit("The Windows executable must be built on Windows.")
+    import websockets
+    if websockets.__version__ != "15.0.1":
+        raise SystemExit("Install websockets==15.0.1 in the Windows build environment.")
     root = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, default=root, help="Directory for Argos.exe")
@@ -21,7 +24,7 @@ def main():
         options = [sys.executable, "-B", "-m", "PyInstaller", "--onefile", "--windowed",
                    "--name", "Argos", "--icon", str(root / "argos.ico"),
                    "--add-data", str(root / "argos.ico") + ";.",
-                   "--noupx", "--log-level", "WARN",
+                   "--noupx", "--log-level", "WARN", "--hidden-import", "websockets.sync.client",
                    "--specpath", tmp, "--workpath", tmp, "--distpath", str(output)]
         for module in ENTRIES.values():
             options += ["--hidden-import", module]

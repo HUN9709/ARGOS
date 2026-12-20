@@ -33,7 +33,7 @@ def check(condition, reason):
         raise AssertionError(reason)
 
 
-def tray_window(exe):
+def test_window(exe, window_class, title=None):
     """Only the window owned by this unique copy, including PyInstaller's child."""
     user = C.WinDLL("user32", use_last_error=True)
     kernel = C.WinDLL("kernel32", use_last_error=True)
@@ -46,7 +46,8 @@ def tray_window(exe):
     kernel.QueryFullProcessImageNameW.argtypes = W.HANDLE, W.DWORD, W.LPWSTR, C.POINTER(W.DWORD)
     kernel.CloseHandle.argtypes = (W.HANDLE,)
     hwnd = None
-    while hwnd := find(None, hwnd, "ARGOS.Paper.Tray", "ARGOS"):
+    # Named or disposable account windows include a profile label. Match the exact test binary below.
+    while hwnd := find(None, hwnd, window_class, title):
         pid = W.DWORD()
         if not user.GetWindowThreadProcessId(hwnd, C.byref(pid)):
             continue
@@ -61,6 +62,10 @@ def tray_window(exe):
             finally:
                 kernel.CloseHandle(handle)
     return None
+
+
+def tray_window(exe):
+    return test_window(exe, "ARGOS.Paper.Tray")
 
 
 def tray_command(exe, command):
@@ -108,6 +113,10 @@ class Client:
     def command(self, state, action, expected=200, **fields):
         body = json.dumps(dict(action=action, revision=state["revision"], **fields))
         return self.fetch("/command", body, expected)["state"]
+
+    def gateway(self, state, action, expected=200, **fields):
+        body = json.dumps(dict(action=action, revision=state["revision"], **fields))
+        return self.fetch("/gateway", body, expected)
 
 
 @contextmanager
@@ -165,6 +174,11 @@ def verify(exe_path=EXE):
             print("PASS isolated tray + headless startup, authentication required", flush=True)
             state = api.command(state, "paper")
             check(state["paper_enabled"], "Failed to enable paper")
+            bench = api.gateway(api.fetch("/gateway"), "enable")
+            test_order = dict(symbol="005930", side="BUY", qty=3, price=90000, scenario="normal")
+            bench = api.gateway(bench, "submit", **test_order)
+            bench = api.gateway(bench, "advance", seconds=1)
+            request_id = bench["orders"][0]["request_id"]
             order = dict(symbol="005930", qty=1, delay=30)
             actions = []
             for action in ("buy", "sell"):
@@ -186,6 +200,7 @@ def verify(exe_path=EXE):
                 state = api.fetch("/state")
                 check(state["paper_enabled"] and not state["pending"], "Lost paper mode or pending")
                 check(state["count"] == len(actions), "Unexpected receipt count")
+                check(api.fetch("/gateway")["can_send"], "Lost mock gateway heartbeat without a UI")
                 print(f"PASS {action} committed before HTTP poll, paper still on", flush=True)
 
             state = api.command(state, "buy", **order)
@@ -195,6 +210,15 @@ def verify(exe_path=EXE):
                 time.sleep(.1)
                 state = api.fetch("/state")
             check(state["mode"] == "off" and not state["pending"], "Tray pause did not cancel")
+            bench = api.fetch("/gateway")
+            check(not bench["enabled"], "Tray pause did not stop the gateway")
+            api.gateway(bench, "submit", expected=409, **test_order)
+            bench = api.gateway(bench, "fill", request_id=request_id, qty=1)
+            bench = api.gateway(bench, "duplicate")
+            check(bench["counts"]["sent"] == bench["counts"]["fills"] == 1
+                  and bench["reserved"] == 180180 and bench["cash"] == 9909910,
+                  "Late gateway fill after tray pause was not reconciled exactly once")
+            print("PASS tray gateway pause, late fill once, duplicate ignored", flush=True)
             state = api.command(state, "buy", expected=409, **order)
             state = api.command(state, "live", expected=409)
             check(not state["live_enabled"], "Live trading unexpectedly enabled")

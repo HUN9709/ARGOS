@@ -119,7 +119,9 @@ class RecipeHistory(unittest.TestCase):
                 preview = app.request(change(action="preview"))
                 self.assertEqual(app.request(), original)
                 applied = app.request(change())
-                self.assertEqual(preview["report"], applied["report"])
+                preview_id = preview["report"]["execution_id"]
+                self.assertNotEqual(preview_id, applied["report"]["execution_id"])
+                self.assertEqual(preview["report"], dict(applied["report"], execution_id=preview_id))
                 with self.assertRaises(ValueError):
                     app.request(change(action="rollback"))
             with closing(Comparisons(db)) as app:

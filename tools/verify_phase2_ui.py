@@ -121,11 +121,15 @@ def run(exe, browser, preview):
 
     with isolated_app(exe, browser) as page:
         expect(page.locator("#paper-soi")).to_contain_text("삼성전자 (미체결)")
-        assert request("normal", True) == normal
+        repeated = request("normal", True)
+        assert repeated["execution_id"] != normal["execution_id"]
+        assert dict(repeated, execution_id=normal["execution_id"]) == normal
+        expect(page.locator("#replay-run-id")).to_contain_text(repeated["execution_id"])
     history = exe.parent/"ARGOS"/"paper.sqlite3.replay.sqlite3"
     with closing(sqlite3.connect(history.as_uri()+"?mode=ro", uri=True)) as conn:
         assert conn.execute("SELECT count(*) FROM runs").fetchone()[0] == 4
-    print("PASS identical rerun after process restart, four independent archived runs")
+        assert conn.execute("SELECT count(*) FROM executions").fetchone()[0] == 5
+    print("PASS identical results after restart, five executions and four distinct inputs")
 
 
 if __name__ == "__main__":

@@ -23,6 +23,10 @@ def row(frame, symbol):
 
 
 class StrategyReplay(unittest.TestCase):
+    def assertReproduced(self, original, repeated):
+        self.assertNotEqual(original["execution_id"], repeated["execution_id"])
+        self.assertEqual(original, dict(repeated, execution_id=original["execution_id"]))
+
     def test_point_in_time_and_future_perturbation(self):
         dataset = sample()
         first, second, *_ = simulate(dataset, interests=INTERESTS)["frames"]
@@ -124,7 +128,7 @@ class StrategyReplay(unittest.TestCase):
         for code in ("normal", "gap", "risk"):
             original = replay("scenario="+code)
             dataset = json.loads(json.dumps(original["dataset"], sort_keys=True))
-            self.assertEqual(simulate(dataset, interests=INTERESTS, scenario=code), original)
+            self.assertReproduced(original, simulate(dataset, interests=INTERESTS, scenario=code))
             dataset["events"].reverse()
             self.assertEqual(simulate(dataset, interests=INTERESTS)["frames"], original["frames"])
         with self.assertRaises(ValueError):
@@ -190,10 +194,11 @@ class StrategyReplay(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             db = Path(tmp)/"user.sqlite3"
             normal = replay(db=db)
-            self.assertEqual(normal, replay(db=db))
+            self.assertReproduced(normal, replay(db=db))
             self.assertFalse(db.exists())
             with closing(sqlite3.connect(str(db)+".replay.sqlite3")) as archive, archive:
                 self.assertEqual(archive.execute("SELECT count(*) FROM runs").fetchone()[0], 1)
+                self.assertEqual(archive.execute("SELECT count(*) FROM executions").fetchone()[0], 2)
                 archive.execute("UPDATE runs SET report='{}'")
             with self.assertRaises(sqlite3.DatabaseError):
                 replay(db=db)
@@ -238,7 +243,11 @@ class StrategyReplay(unittest.TestCase):
             request("/command", body=json.dumps(dict(action="paper", revision=0)))
             before = request("/state")
             self.assertTrue(before["paper_enabled"])
-            self.assertEqual(request("/replay?scenario=gap"), replay("scenario=gap"))
+            self.assertReproduced(request("/replay?scenario=gap"), replay("scenario=gap"))
+            query = "wait_ms=2000&compute_ms=1000&submit_ms=1000&cutoff_seq=7"
+            self.assertReproduced(request("/replay?"+query), replay(query))
+            request("/replay?wait_ms=299999&compute_ms=1", 400)
+            request("/replay?cutoff_seq=-1", 400)
             self.assertEqual(request("/state"), before)
         finally:
             server.enqueue("exit")

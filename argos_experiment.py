@@ -9,16 +9,32 @@ from argos_compare import policy, providers
 from argos_modules import load
 from argos_replay import (FEE, INITIAL, PERIOD, TAX, Portfolio, _account, _digest,
                           baseline, execution, watch)
+from argos_timing import moment, normalize_timing, schedule
 
 
 data = load("data.lab_data")
 learning = load("ai.learning")
 performance = load("trading.performance")
-VERSION = "argos-lab.v1"
+VERSION = "argos-lab.v2"
 SEEDS = (7, 19, 43)
 STRATEGIES = ("A", "B", "C", "D", "H", "E")
 PERIODS = ("train", "validation", "test")
 EPOCHS = 12
+DELAY_TIMING = dict(wait_ms=2000, compute_ms=1000, submit_ms=1000)
+
+
+def _synthetic(scenario):
+    if scenario != "delay":
+        return data.generate(scenario)
+    tape = data.generate()
+    # Only move receipt clocks. Retain the original candle, prices and market prints.
+    for day in tape["sessions"]:
+        for name in ("bars1", "bars5"):
+            for rows in day[name].values():
+                for row in rows:
+                    when = moment(row["occurred"]) + timedelta(seconds=1)
+                    row["collected"] = row["available"] = when.isoformat()
+    return tape
 
 
 def clock_ms(start):
@@ -38,8 +54,9 @@ def fixture_signals(at, codes):
     return signals
 
 
-def prepare(tape, recorded=None):
+def prepare(tape, recorded=None, *, timing=None):
     """Validate the split and bind the same point-in-time inputs to every policy."""
+    timing = normalize_timing(timing)
     codes = sorted(tape["universe"])
     if (not isinstance(tape["universe"], dict) or not 1 <= len(codes) <= 200
             or any(not re.fullmatch("[0-9]{6}", s) for s in codes)):
@@ -51,6 +68,10 @@ def prepare(tape, recorded=None):
     gaps = 0
     for session in tape["sessions"]:
         split, day, times = session["split"], session["day"], session["times"]
+        required = session.get("required", [])
+        if (not isinstance(required, list) or not all(s in codes for s in required)
+                or len(set(required)) != len(required)):
+            raise ValueError("필수 감시 종목을 확인하세요.")
         if (day <= last_day or PERIODS.index(split) < previous or len(times) < 2
                 or set(session["bars1"]) != set(codes) or set(session["bars5"]) != set(codes)):
             raise ValueError("훈련·검증·최종 기간과 종목 구성을 확인하세요.")
@@ -60,22 +81,34 @@ def prepare(tape, recorded=None):
                 or times != [(start+i*PERIOD).isoformat() for i in range(len(times))]
                 or start.date().isoformat() != day or (start+len(times)*PERIOD).date().isoformat() != day):
             raise ValueError("한국 시간의 연속된 5분 결정 시각이 필요합니다.")
+        prints = {}
+        for tick in session["ticks"]:
+            arrival = moment(tick["available"])
+            index = (arrival - start) // PERIOD
+            if 0 <= index < len(times):
+                prints.setdefault(index, []).append(tick)
         frames = []
         for i in range(len(times)+1):
             at = (start+i*PERIOD).isoformat()
-            end = (start+(i+1)*PERIOD).isoformat()
-            views = {s:data.observe(session,s,at) for s in codes}
+            clocks = schedule(at, timing)
+            limits = dict(input_cutoff=clocks["input_cutoff"], cutoff_seq=clocks["cutoff_seq"])
+            views = {s:data.observe(session,s,at,**limits) for s in codes}
             missing = [s for s in codes if not views[s]["ready"]]
             gaps += len(missing)
-            frame = dict(at=at, views=views, missing=missing, candidates=baseline.rank(views,2),
-                         ticks=[tick for tick in session["ticks"] if at < tick["available"] < end])
+            frame = dict(at=at, views=views, missing=missing, required=required,
+                         candidates=baseline.rank(views,2), ticks=prints.get(i, []), **clocks)
             if split != "train" and i < len(times):
                 if recorded is None:
-                    signals = fixture_signals(at, codes)
-                    eligible = [s for s in codes if policy.eligible(signals[s],at)]
+                    # Synthetic responses arrive at the close without an ingest
+                    # sequence. A tied, sequenced cutoff cannot prove their order.
+                    tied = clocks["cutoff_seq"] is not None and clocks["input_cutoff"] == at
+                    signals = {} if tied else fixture_signals(at, codes)
+                    eligible = [s for s in signals if views[s]["ready"]
+                                and policy.eligible(signals[s],clocks["decision_at"])]
                     frame["llm"] = sorted(eligible, key=lambda s:(-signals[s]["score"],s))[:2]
                 else:
-                    frame["llm"] = recorded.prepare(at,views)
+                    scan = {s:v for s,v in views.items() if v["ready"]}
+                    frame["llm"] = recorded.prepare(at,scan,decision_at=clocks["decision_at"],**limits)
                     signals = {s:pair[0] for s,pair in recorded.signals.items()}
                 frame["signals"] = signals
             frames.append(frame)
@@ -132,6 +165,10 @@ def _mark(frame, marks):
             marks[s] = view["bars"][-1]["close"]
 
 
+def _clocks(frame):
+    return {k:frame[k] for k in ("input_cutoff", "cutoff_seq", "decision_at", "order_at")}
+
+
 def _session(frames, strategy, seed, models):
     marks, peak = {}, INITIAL
     with closing(Portfolio(":memory:",initial_cash=INITIAL,
@@ -145,7 +182,9 @@ def _session(frames, strategy, seed, models):
             peak = max(peak,before["equity"])
             before["peak"] = peak
             subscriptions, _, required = watch(before,candidates,(),len(views))
-            blocked = subscriptions["blocked"] or bool(required.intersection(current["missing"]))
+            required.update(current["required"])
+            unavailable = sorted(required.intersection(current["missing"]))
+            blocked = subscriptions["blocked"] or bool(unavailable)
             proposals, metadata = [], {}
             batch_id = f"{strategy}-{seed}-{at}"
             for code, view in views.items():
@@ -155,7 +194,7 @@ def _session(frames, strategy, seed, models):
                                       ready=view["ready"], inference_ms=delay, failed=failed)
                 proposals.append(dict(approved, symbol=code,decision_id=batch_id+"-"+code))
             rows = execution.execute(ledger,at,proposals,marks,current["ticks"],
-                                     blocked=blocked,fee_bps=FEE,tax_bps=TAX)
+                                     blocked=blocked,fee_bps=FEE,tax_bps=TAX,order_at=current["order_at"])
             for row in rows:
                 row.update(metadata[row["symbol"]])
                 if row["status"] == "filled" and (row["qty"] > 10 or not row["ready"] or blocked
@@ -164,11 +203,15 @@ def _session(frames, strategy, seed, models):
             _mark(following,marks)
             after = _account(ledger,marks)
             after["peak"] = max(peak,after["equity"])
-            gap = bool(current["missing"] or following["missing"])
+            # Last-known marks are display-only across a mandatory gap. An optional
+            # candidate without any exposure has no effect on the account return.
+            _, _, next_required = watch(after,(),(),len(views))
+            next_required.update(following["required"])
+            gap = blocked or bool(next_required.intersection(following["missing"]))
             last = index == len(frames)-2
             yield dict(id=batch_id, at=at, next_at=following["at"], blocked=blocked,
                        candidates=candidates, active=subscriptions["active"], missing=current["missing"],
-                       before=before, rows=rows, after=after,
+                       before=before, rows=rows, after=after, missing_required=unavailable, **_clocks(current),
                        reward=None if gap else after["equity"]-before["equity"],
                        terminal=gap or last, end="gap" if gap else "close" if last else None,
                        next_id=None if gap or last else f"{strategy}-{seed}-{following['at']}")
@@ -194,7 +237,7 @@ def evaluate(days, strategy, seed, period, models):
                       r["proposal"]==r["risk"], r["status"]!="filled", not r["candidate"]))
             short = {k:row[k] for k in ("symbol","decision_id","approved_bps","side","qty",
                                          "price","fee","tax","status")}
-            short.update(at=step["at"],reward=step["reward"],terminal=step["terminal"],
+            short.update(at=step["at"],reward=step["reward"],terminal=step["terminal"], **_clocks(step),
                          intent=row["proposal"]["intent"],target_bps=row["proposal"]["target_bps"],
                          reason=" · ".join(dict.fromkeys((row["proposal"]["reason"],row["reason"],row["detail"]))))
             trace.append(short)
@@ -203,13 +246,14 @@ def evaluate(days, strategy, seed, period, models):
     return dict(strategy=strategy,seed=seed,period=period,curve=curve,metrics=metrics,trace=trace), journal
 
 
-def experiment(scenario="normal", *, progress=lambda p,m: None, dataset=None, recorded=None):
+def experiment(scenario="normal", *, progress=lambda p,m: None, dataset=None, recorded=None, timing=None):
     """Train on the first split only. Freeze all checkpoints before evaluating either holdout."""
-    if scenario not in ("normal","gap","custom") or (scenario=="custom") != (dataset is not None):
+    if scenario not in ("normal","gap","delay","custom") or (scenario=="custom") != (dataset is not None):
         raise ValueError("실험 시나리오를 확인하세요.")
     progress(1,"확정 봉과 시점 확인 중")
-    tape = data.generate(scenario) if dataset is None else dataset
-    groups, gaps = prepare(tape, recorded)
+    timing = normalize_timing(DELAY_TIMING if scenario == "delay" and timing is None else timing)
+    tape = _synthetic(scenario) if dataset is None else dataset
+    groups, gaps = prepare(tape, recorded, timing=timing)
     periods = {p:[frames[0]["at"][:10] for frames in days] for p,days in groups.items()}
     trained, checkpoints, runs, logs = [], {}, [], {}
     for i, seed in enumerate(SEEDS):
@@ -233,13 +277,21 @@ def experiment(scenario="normal", *, progress=lambda p,m: None, dataset=None, re
     if _digest(checkpoints) != frozen:
         raise RuntimeError("평가 중 학습 모델이 변경됐습니다.")
     progress(94,"사전 기준 대조 · 기록 저장 중")
-    report = dict(run_id=uuid4().hex, version=VERSION, scenario=scenario, universe=tape["universe"],
+    execution_id = uuid4().hex
+    observations = {}
+    for period, days in groups.items():
+        frames = [f for day in days for f in day[:-1]]
+        total = len(frames)*len(tape["universe"])
+        observations[period] = dict(ready=total-sum(len(f["missing"]) for f in frames), total=total)
+    report = dict(run_id=execution_id, execution_id=execution_id, version=VERSION, scenario=scenario,
+                  universe=tape["universe"], timing=timing, observations=observations,
                   periods=periods, seeds=list(SEEDS), training=trained, initial_cash=INITIAL, fee_bps=FEE,
                   tax_bps=TAX, runs=runs, gate=performance.gate(runs, SEEDS, gaps),
                   source="synthetic" if dataset is None else "custom", gaps=gaps, model_digest=frozen,
                   llm="fixture" if recorded is None else "recorded", data_digest=_digest(tape))
-    inputs = {f["at"]:dict(candidates=f["candidates"],missing=f["missing"],
-                            llm=f.get("llm",[]),signals=f.get("signals",{}))
+    inputs = {f["at"]:dict(candidates=f["candidates"],missing=f["missing"], required=f["required"],
+                            missing_reasons={s:f["views"][s]["reason"] for s in f["missing"]},
+                            llm=f.get("llm",[]),signals=f.get("signals",{}), **_clocks(f))
               for days in groups.values() for frames in days for f in frames}
     archive = dict(summary=report, dataset=tape, inputs=inputs, checkpoints=checkpoints, logs=logs)
     if recorded is not None:
@@ -247,5 +299,9 @@ def experiment(scenario="normal", *, progress=lambda p,m: None, dataset=None, re
         for run in runs:
             if run["strategy"] in ("B","D"):
                 run["metrics"]["ai_cost"] = None  # No billing record in an imported response.
+    report["input_fingerprint"] = _digest(dict(
+        version=VERSION, data=report["data_digest"], timing=timing, seeds=list(SEEDS), epochs=EPOCHS,
+        initial_cash=INITIAL, fee_bps=FEE, tax_bps=TAX, inputs=inputs,
+        config=archive.get("selection_config"), captures=archive.get("captures")))
     archive["checksum"] = _digest(archive)
     return archive
