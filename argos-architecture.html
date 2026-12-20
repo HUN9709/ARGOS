@@ -2151,11 +2151,12 @@ html&gt;body{padding:0}&lt;/style&gt;
 })();
 &lt;/script&gt;
 &lt;div id=&quot;argos-atlas&quot; lang=&quot;ko&quot;&gt;
-  &lt;div role=&quot;tablist&quot; aria-label=&quot;주식 거래 시스템 구조도&quot; class=&quot;nav nav-pills&quot;&gt;
+  &lt;div role=&quot;tablist&quot; aria-label=&quot;주식 거래 시스템 구조도&quot; class=&quot;nav nav-pills viz-row&quot;&gt;
     &lt;button id=&quot;st-b-tab&quot; class=&quot;nav-link active&quot; type=&quot;button&quot; role=&quot;tab&quot; aria-controls=&quot;st-b&quot; aria-selected=&quot;true&quot;&gt;비기너&lt;/button&gt;
     &lt;button id=&quot;st-m-tab&quot; class=&quot;nav-link&quot; type=&quot;button&quot; role=&quot;tab&quot; aria-controls=&quot;st-m&quot; aria-selected=&quot;false&quot;&gt;미디움&lt;/button&gt;
     &lt;button id=&quot;st-e-tab&quot; class=&quot;nav-link&quot; type=&quot;button&quot; role=&quot;tab&quot; aria-controls=&quot;st-e&quot; aria-selected=&quot;false&quot;&gt;엑스퍼트&lt;/button&gt;
     &lt;button id=&quot;st-g-tab&quot; class=&quot;nav-link&quot; type=&quot;button&quot; role=&quot;tab&quot; aria-controls=&quot;st-g&quot; aria-selected=&quot;false&quot;&gt;구루&lt;/button&gt;
+    &lt;button id=&quot;st-r-tab&quot; class=&quot;nav-link&quot; type=&quot;button&quot; role=&quot;tab&quot; aria-controls=&quot;st-r&quot; aria-selected=&quot;false&quot;&gt;연구 설계&lt;/button&gt;
   &lt;/div&gt;
   &lt;section id=&quot;st-b&quot; role=&quot;tabpanel&quot; aria-labelledby=&quot;st-b-tab&quot;&gt;
     &lt;div class=&quot;st-line&quot;&gt;
@@ -2165,10 +2166,16 @@ html&gt;body{padding:0}&lt;/style&gt;
     &lt;div class=&quot;st-map&quot; id=&quot;st-today&quot;&gt;&lt;/div&gt;
     &lt;hr&gt;
     &lt;div class=&quot;st-line&quot;&gt;
-      &lt;h3&gt;목표 · 자동매매&lt;/h3&gt;
-      &lt;span class=&quot;text-small&quot;&gt;AI의 직접 주문 권한 없음&lt;/span&gt;
+      &lt;h3&gt;5단계 목표 · 키움 모의 자동매매&lt;/h3&gt;
+      &lt;span class=&quot;text-small&quot;&gt;5.4 로컬 대조 완료 · 장중 검증 대기&lt;/span&gt;
     &lt;/div&gt;
     &lt;div class=&quot;st-map&quot; id=&quot;st-future&quot;&gt;&lt;/div&gt;
+    &lt;hr&gt;
+    &lt;div class=&quot;st-line&quot;&gt;
+      &lt;h3&gt;4.6 연구 계획 · 운영과 병행&lt;/h3&gt;
+      &lt;span class=&quot;text-small&quot;&gt;연구와 AI에는 주문 권한 없음&lt;/span&gt;
+    &lt;/div&gt;
+    &lt;div class=&quot;st-map&quot; id=&quot;st-lab&quot;&gt;&lt;/div&gt;
   &lt;/section&gt;
   &lt;section id=&quot;st-m&quot; role=&quot;tabpanel&quot; aria-labelledby=&quot;st-m-tab&quot; hidden&gt;
     &lt;div class=&quot;st-line&quot;&gt;
@@ -2177,19 +2184,26 @@ html&gt;body{padding:0}&lt;/style&gt;
     &lt;/div&gt;
     &lt;div class=&quot;st-map&quot; id=&quot;st-modules&quot;&gt;&lt;/div&gt;
     &lt;hr&gt;
+    &lt;table class=&quot;table table-sm&quot; aria-label=&quot;운영과 연구의 역할&quot;&gt;
+      &lt;tbody&gt;
+        &lt;tr&gt;&lt;th scope=&quot;row&quot; class=&quot;text-nowrap&quot;&gt;5단계 운영&lt;/th&gt;&lt;td&gt;5.2.3 장중 수신·재생 → 5.3 무주문 관찰 → 4.5.5 안전 재검증과 사용자 승인 → 5.4 키움 모의 주문&lt;/td&gt;&lt;/tr&gt;
+        &lt;tr&gt;&lt;th scope=&quot;row&quot; class=&quot;text-nowrap&quot;&gt;4.6 연구 계획&lt;/th&gt;&lt;td&gt;기록 사본 → 독립 가상 계좌 → 승격 심사 자료. 운영 후보·한도 변경 및 주문 권한 없음&lt;/td&gt;&lt;/tr&gt;
+      &lt;/tbody&gt;
+    &lt;/table&gt;
     &lt;div class=&quot;st-line text-small&quot;&gt;&lt;span&gt;모듈별 실행　&lt;code&gt;python -B run.py&lt;/code&gt;&lt;/span&gt;&lt;span&gt;통합 실행　&lt;code&gt;Argos.exe&lt;/code&gt;&lt;/span&gt;&lt;/div&gt;
   &lt;/section&gt;
   &lt;section id=&quot;st-e&quot; role=&quot;tabpanel&quot; aria-labelledby=&quot;st-e-tab&quot; hidden&gt;
     &lt;div class=&quot;st-line&quot;&gt;
-      &lt;h3&gt;종목 선정부터 모델 평가까지&lt;/h3&gt;
-      &lt;span class=&quot;text-small&quot;&gt;목표 설계 · 5분봉 예시&lt;/span&gt;
+      &lt;h3&gt;고정 규칙과 독립 연구&lt;/h3&gt;
+      &lt;span class=&quot;text-small&quot;&gt;목표 설계 · 5분봉 · 5.3은 주문안까지만&lt;/span&gt;
     &lt;/div&gt;
     &lt;div class=&quot;st-map&quot; id=&quot;st-engine&quot;&gt;&lt;/div&gt;
   &lt;/section&gt;
   &lt;section id=&quot;st-g&quot; role=&quot;tabpanel&quot; aria-labelledby=&quot;st-g-tab&quot; hidden&gt;
     &lt;div class=&quot;st-line&quot;&gt;
-      &lt;h3&gt;실전 주문과 장애 복구 설계&lt;/h3&gt;
-      &lt;select class=&quot;form-select&quot; aria-label=&quot;주문 시나리오&quot; id=&quot;st-case&quot;&gt;
+      &lt;h3&gt;주문과 장애 복구 설계&lt;/h3&gt;
+      &lt;label class=&quot;form-label sr-only&quot; for=&quot;st-case&quot;&gt;주문 시나리오&lt;/label&gt;
+      &lt;select class=&quot;form-select&quot; id=&quot;st-case&quot;&gt;
         &lt;option value=&quot;lost&quot;&gt;응답 유실 후 재시작&lt;/option&gt;
         &lt;option value=&quot;ok&quot;&gt;정상 체결&lt;/option&gt;
         &lt;option value=&quot;race&quot;&gt;동시 매수 요청&lt;/option&gt;
@@ -2197,7 +2211,30 @@ html&gt;body{padding:0}&lt;/style&gt;
     &lt;/div&gt;
     &lt;div class=&quot;st-map&quot; id=&quot;st-transaction&quot; aria-live=&quot;polite&quot;&gt;&lt;/div&gt;
     &lt;hr&gt;
+    &lt;div class=&quot;st-line text-small&quot;&gt;&lt;span&gt;5.4 키움 모의 주문 전&lt;/span&gt;&lt;span&gt;4.5.5 거래 안전 재검증과 사용자 승인 필수&lt;/span&gt;&lt;/div&gt;
     &lt;div class=&quot;st-line text-small&quot;&gt;&lt;span&gt;선택 진단　Codex · Claude Code&lt;/span&gt;&lt;span&gt;비식별 기록 조회와 제안만 허용&lt;/span&gt;&lt;/div&gt;
+  &lt;/section&gt;
+  &lt;section id=&quot;st-r&quot; role=&quot;tabpanel&quot; aria-labelledby=&quot;st-r-tab&quot; hidden&gt;
+    &lt;div class=&quot;st-line&quot;&gt;
+      &lt;h3&gt;4.6 연구 계획 · 5단계와 병행&lt;/h3&gt;
+      &lt;span class=&quot;text-small&quot;&gt;기록 사본과 독립 가상 계좌 · 주문 권한 없음&lt;/span&gt;
+    &lt;/div&gt;
+    &lt;div id=&quot;st-plan&quot;&gt;
+      &lt;div id=&quot;st-route&quot; class=&quot;st-map&quot; aria-hidden=&quot;true&quot;&gt;&lt;/div&gt;
+      &lt;ol id=&quot;st-gates&quot; aria-label=&quot;시점·표본과 회계·체결 검증 후 선정·매매·위험을 각각 비교하고 승격을 심사한다.&quot;&gt;&lt;/ol&gt;
+    &lt;/div&gt;
+    &lt;div class=&quot;st-line text-small&quot;&gt;&lt;span&gt;실험 전 지표·기간·최소 개선폭 등록&lt;/span&gt;&lt;span&gt;개별 효과 확인 후에만 선정과 매매 결합&lt;/span&gt;&lt;/div&gt;
+    &lt;hr&gt;
+    &lt;div id=&quot;st-evidence&quot; aria-live=&quot;polite&quot; aria-atomic=&quot;true&quot;&gt;
+      &lt;div class=&quot;st-line&quot;&gt;
+        &lt;h3 id=&quot;st-question&quot;&gt;&lt;/h3&gt;
+        &lt;span class=&quot;text-small&quot; id=&quot;st-owner&quot;&gt;&lt;/span&gt;
+      &lt;/div&gt;
+      &lt;table class=&quot;table table-sm&quot; aria-labelledby=&quot;st-question&quot;&gt;
+        &lt;tbody id=&quot;st-findings&quot;&gt;&lt;/tbody&gt;
+      &lt;/table&gt;
+    &lt;/div&gt;
+    &lt;div class=&quot;st-line text-small&quot;&gt;&lt;span&gt;2026.12.20 선별 조사 73건 · ARGOS 합성 재계산&lt;/span&gt;&lt;span&gt;본문 46건 · 일부 본문 8건 · 초록 19건&lt;/span&gt;&lt;/div&gt;
   &lt;/section&gt;
 &lt;/div&gt;
 &lt;style&gt;
@@ -2216,9 +2253,27 @@ html&gt;body{padding:0}&lt;/style&gt;
   #argos-atlas .st-line{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:14px 0 8px}
   #argos-atlas .st-map{width:100%;min-width:0}
   #argos-atlas .st-map svg{display:block;width:100%}
-  #argos-atlas .st-map path,#argos-atlas .st-map rect,#argos-atlas .st-map circle,#argos-atlas .st-map ellipse{vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+  #argos-atlas :is(.st-map,#st-gates) :is(path,rect,circle,ellipse){vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
   #argos-atlas .st-map text{font-family:inherit;letter-spacing:-.015em}
   #argos-atlas .st-map .st-id{font-family:ui-monospace,Consolas,monospace;letter-spacing:0}
+  #st-plan{position:relative;container-type:inline-size;margin-block:16px}
+  #st-route{position:absolute;inset:0;pointer-events:none}
+  #st-gates{display:grid;position:relative;grid-template:repeat(6,1fr)/repeat(3,minmax(0,1fr));row-gap:8px;margin:0;padding:0;list-style:none}
+  #st-gates li{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center;gap:6px}
+  #st-gates li:nth-child(1){grid-area:1/1/4/2}
+  #st-gates li:nth-child(2){grid-area:4/1/7/2}
+  #st-gates li:nth-child(3){grid-area:1/2/3/3}
+  #st-gates li:nth-child(4){grid-area:3/2/5/3}
+  #st-gates li:nth-child(5){grid-area:5/2/7/3}
+  #st-gates li:nth-child(6){grid-area:1/3/7/4}
+  #st-gates svg{width:min(70%,120px);height:auto}
+  @container (width &lt; 555px){
+    #st-gates{grid-template:auto/repeat(6,minmax(0,1fr));row-gap:44px}
+    #st-gates li:nth-child(n){grid-area:auto;grid-column:span 2}
+    #st-gates li:nth-child(-n+2){grid-column:span 3}
+    #st-gates li:last-child{grid-column:1/-1}
+    #st-gates svg{width:min(94%,96px)}
+  }
 &lt;/style&gt;
 &lt;script&gt;
 (() =&gt; {
@@ -2489,9 +2544,14 @@ html&gt;body{padding:0}&lt;/style&gt;
     [&#x27;ledger&#x27;,&#x27;가상 잔고 확인&#x27;,&#x27;재시작 후 잔고 복구&#x27;,A]
   ];
   const next=[
-    [&#x27;research&#x27;,&#x27;관심 종목 선별&#x27;,&#x27;뉴스와 시세 분석&#x27;,A],
-    [&#x27;policy&#x27;,&#x27;매매 판단&#x27;,&#x27;유지 또는 목표 비중&#x27;,A],
-    [&#x27;guard&#x27;,&#x27;한도 확인 후 주문&#x27;,&#x27;모의 또는 승인된 실전&#x27;,B]
+    [&#x27;bars&#x27;,&#x27;5.2.3 장중 시세 수신&#x27;,&#x27;연속 5분봉과 재생 대조&#x27;,B],
+    [&#x27;policy&#x27;,&#x27;5.3 무주문 관찰&#x27;,&#x27;가격·거래량 고정 규칙&#x27;,B],
+    [&#x27;guard&#x27;,&#x27;5.4 키움 모의 주문&#x27;,&#x27;4.5.5 안전 재검증·승인 후&#x27;,B]
+  ];
+  const lab=[
+    [&#x27;data&#x27;,&#x27;같은 시점의 정보&#x27;,&#x27;탈락 종목도 표본에 포함&#x27;,A],
+    [&#x27;research&#x27;,&#x27;선정과 매매 비교&#x27;,&#x27;비용과 위험을 함께 대조&#x27;,A],
+    [&#x27;ticket&#x27;,&#x27;모델 승격 심사&#x27;,&#x27;근거 부족 시 보류&#x27;,A]
   ];
   function journey(p,nodes){
     const {w,line}=p;
@@ -2513,8 +2573,9 @@ html&gt;body{padding:0}&lt;/style&gt;
     });
     return Math.ceil(y+45*k+54);
   }
-  draw(&#x27;today&#x27;,&#x27;현재는 앱을 켠 뒤 직접 모의 주문을 내고 세션 안에서 가상 잔고를 확인한다.&#x27;,p=&gt;journey(p,beginner));
-  draw(&#x27;future&#x27;,&#x27;자동매매 목표 설계. 종목을 고르고 매매를 판단한 뒤 한도 확인을 통과할 때만 주문한다.&#x27;,p=&gt;journey(p,next));
+  draw(&#x27;today&#x27;,&#x27;거래를 끈 상태로 시작한다. 모의투자를 켜면 두 종목을 거래할 수 있고 재시작 후 잔고를 복구한다.&#x27;,p=&gt;journey(p,beginner));
+  draw(&#x27;future&#x27;,&#x27;5.2.3 장중 수신과 재생 대조, 5.3 고정 규칙 무주문 관찰, 4.5.5 거래 안전 재검증과 사용자 승인 후 5.4 키움 모의 주문과 대조를 진행한다.&#x27;,p=&gt;journey(p,next));
+  draw(&#x27;lab&#x27;,&#x27;4.6 연구 계획. 같은 시점의 후보와 대조 표본으로 선정과 매매를 따로 비교하고 비용과 위험을 검증한다. 승격은 별도로 심사한다.&#x27;,p=&gt;journey(p,lab));
   const modules=[
     [&#x27;screen&#x27;,&#x27;인터페이스&#x27;,&#x27;계좌 화면 · 조회 채팅&#x27;,B,&#x27;argos-interface&#x27;],
     [&#x27;control&#x27;,&#x27;운영 제어&#x27;,&#x27;모드 · 중지 · 허가&#x27;,B,&#x27;argos-controller&#x27;],
@@ -2523,7 +2584,7 @@ html&gt;body{padding:0}&lt;/style&gt;
     [&#x27;research&#x27;,&#x27;투자&#x27;,&#x27;후보 선정 · 방향 신호&#x27;,A,&#x27;argos-investment&#x27;],
     [&#x27;data&#x27;,&#x27;데이터&#x27;,&#x27;뉴스 · 시세 · 관심 종목&#x27;,A,&#x27;argos-data&#x27;]
   ];
-  draw(&#x27;modules&#x27;,&#x27;목표 연결. 운영 제어가 매매 모듈의 송신을 허가한다. 데이터와 투자 모듈이 뉴스와 후보를 교환한다. 투자 신호와 시세는 매매 모듈에 전달된다. AI는 학습과 평가를 담당한다.&#x27;,p=&gt;{
+  draw(&#x27;modules&#x27;,&#x27;목표 연결. 인터페이스가 명령을 전달하고 운영 제어가 매매 모듈의 송신을 허가한다. 데이터와 투자 모듈이 시세와 후보를 교환한다. AI는 별도 연구에서 모델 학습과 평가를 담당한다.&#x27;,p=&gt;{
     const {w,line,link,caption,plates,labels}=p;
     if(w&lt;565){
       const sc=Math.min(.79,w/534),l=w*.24,r=w*.76,far=78*sc+5;
@@ -2538,7 +2599,7 @@ html&gt;body{padding:0}&lt;/style&gt;
         if(j%3&lt;2){
           const start=y+44*sc+61,end=y+gap-41*sc-9;
           line(x,start,x,end,j&lt;3?B:A,false,j===4);
-          text(labels,x+10,(start+end)/2+4,[&#x27;명령&#x27;,&#x27;허가&#x27;,&#x27;&#x27;,&#x27;모델&#x27;,&#x27;뉴스·후보&#x27;][j],11.4,G,400,&#x27;start&#x27;);
+          text(labels,x+10,(start+end)/2+4,[&#x27;명령&#x27;,&#x27;허가&#x27;,&#x27;&#x27;,&#x27;연구용&#x27;,&#x27;시세·후보&#x27;][j],11.4,G,400,&#x27;start&#x27;);
         }
       });
       line(r-far,34,l+far,34,A,true);
@@ -2556,8 +2617,8 @@ html&gt;body{padding:0}&lt;/style&gt;
     for (const j of [0,1,3,4]){
       const x=cx+step*((j%3)-1),y=j&lt;3?top:bot;
       line(x+edge,y,x+step-edge,y,j&lt;3?B:A,j===3,j===4);
-      caption(x+step/2,y-12,[&#x27;모드 · 중지&#x27;,&#x27;송신 허가&#x27;,&#x27;&#x27;,&#x27;모델&#x27;,&#x27;후보&#x27;][j]);
-      if(j===4)caption(x+step/2,y+22,&#x27;뉴스&#x27;);
+      caption(x+step/2,y-12,[&#x27;모드 · 중지&#x27;,&#x27;송신 허가&#x27;,&#x27;&#x27;,&#x27;연구용 모델&#x27;,&#x27;후보&#x27;][j]);
+      if(j===4)caption(x+step/2,y+22,&#x27;시세·뉴스&#x27;);
     }
     const mid=(top+bot)*.5;
     const a=top+42*k+7,b=bot-42*k-7;
@@ -2572,20 +2633,20 @@ html&gt;body{padding:0}&lt;/style&gt;
     return Math.ceil(bot+44*k+78);
   });
   const pipeline=[
-    [&#x27;news&#x27;,&#x27;시점별 수집&#x27;,&#x27;뉴스 · SNS · 공시 · 가격&#x27;,A],
-    [&#x27;research&#x27;,&#x27;종목 선정&#x27;,&#x27;GPT 또는 Claude&#x27;,A],
-    [&#x27;watch&#x27;,&#x27;관심 종목 관리(SOI)&#x27;,&#x27;보유·미체결 우선 구독&#x27;,A],
-    [&#x27;bars&#x27;,&#x27;입력 확정&#x27;,&#x27;완료된 5분봉과 계좌&#x27;,A],
-    [&#x27;policy&#x27;,&#x27;매매 판단&#x27;,&#x27;규칙 또는 강화학습&#x27;,A],
-    [&#x27;merge&#x27;,&#x27;의견 조율&#x27;,&#x27;신규 진입과 증액 심사&#x27;,A],
+    [&#x27;news&#x27;,&#x27;5.2.3 장중 수신&#x27;,&#x27;시세 · 순번 · 수신 시각&#x27;,B],
+    [&#x27;research&#x27;,&#x27;종목 선정&#x27;,&#x27;가격과 거래량 기준&#x27;,B],
+    [&#x27;watch&#x27;,&#x27;관심 종목 관리(SOI)&#x27;,&#x27;보유·미체결 우선 구독&#x27;,B],
+    [&#x27;bars&#x27;,&#x27;입력 확정&#x27;,&#x27;완료된 5분봉과 계좌&#x27;,B],
+    [&#x27;policy&#x27;,&#x27;5.3 매매 판단&#x27;,&#x27;고정 규칙 · 무주문 관찰&#x27;,B],
+    [&#x27;merge&#x27;,&#x27;의견 조율&#x27;,&#x27;신규 진입과 증액 심사&#x27;,B],
     [&#x27;split&#x27;,&#x27;자산 배분&#x27;,&#x27;계좌 전체의 현금 배분&#x27;,B],
-    [&#x27;guard&#x27;,&#x27;위험 검사&#x27;,&#x27;허용 비중과 고정 한도&#x27;,B],
-    [&#x27;ledger&#x27;,&#x27;주문과 체결 대조&#x27;,&#x27;게이트웨이 · 계좌 원장&#x27;,B],
-    [&#x27;data&#x27;,&#x27;판단·체결 이력&#x27;,&#x27;보류 사유와 비용 포함&#x27;,A],
-    [&#x27;chip&#x27;,&#x27;오프라인 재생·학습&#x27;,&#x27;같은 조건에서 전략 비교&#x27;,A],
-    [&#x27;ticket&#x27;,&#x27;모델 버전 등록&#x27;,&#x27;검증 후 별도 승인&#x27;,B]
+    [&#x27;guard&#x27;,&#x27;위험 검사&#x27;,&#x27;고정 한도 · 주문안 기록&#x27;,B],
+    [&#x27;ledger&#x27;,&#x27;5.4 키움 모의 대조&#x27;,&#x27;4.5.5 재검증·사용자 승인 후&#x27;,B],
+    [&#x27;data&#x27;,&#x27;허용된 기록 사본&#x27;,&#x27;미선정·보류·비용 포함&#x27;,A],
+    [&#x27;chip&#x27;,&#x27;4.6 독립 연구 계획&#x27;,&#x27;같은 조건에서 전략 비교&#x27;,A],
+    [&#x27;ticket&#x27;,&#x27;승격 심사 자료&#x27;,&#x27;자동 적용·주문 없음&#x27;,A]
   ];
-  draw(&#x27;engine&#x27;,&#x27;뉴스와 가격으로 고른 후보는 데이터 모듈의 관심 종목 관리자에 들어간다. 확정 봉과 계좌로 매매를 판단한다. 위험 검사 후 주문하고 원장에 반영한 보유량과 미체결을 다시 구독에 반영한다.&#x27;,p=&gt;{
+  draw(&#x27;engine&#x27;,&#x27;5.2.3 장중 시세와 가격·거래량으로 후보를 고른다. 5.3에서 확정 5분봉으로 판단하고 위험 검사 후 주문안만 남긴다. 4.5.5 재검증과 승인 뒤에만 5.4 키움 모의 주문을 대조한다. 4.6 연구는 관찰 기록 등 허용된 사본으로만 진행하며 주문 권한이 없다.&#x27;,p=&gt;{
     const {w,labels,line,link,caption}=p;
     if(w&lt;561){
       const sc=Math.min(.66,w/562), x=88*sc+20,dy=80,y=38;
@@ -2594,7 +2655,9 @@ html&gt;body{padding:0}&lt;/style&gt;
         if(j&lt;11)line(x,y+j*dy+sc*40+6,x,y+(j+1)*dy-sc*40-6,pipeline[j+1][3],j===8);
       });
       const start=x-78*sc;
-      link(&#x27;M&#x27;+start+&#x27; &#x27;+(y+8*dy)+&#x27;H15q-9 0 -9 -9V&#x27;+(y+2*dy+9)+&#x27;q0 -9 9 -9H&#x27;+start,A,true);
+      link(&#x27;M&#x27;+start+&#x27; &#x27;+(y+8*dy)+&#x27;H15q-9 0 -9 -9V&#x27;+(y+2*dy+9)+&#x27;q0 -9 9 -9H&#x27;+start,B,true);
+      const edge=x+78*sc;
+      link(&#x27;M&#x27;+edge+&#x27; &#x27;+(y+7*dy)+&#x27;h16v&#x27;+(2*dy)+&#x27;H&#x27;+edge,A,true);
       return y+11*dy+44;
     }
     const k=Math.min(.83,w/850), step=(w-43)*.338,base=(w-43)*.5,top=43*k+7, d=88*k+92;
@@ -2606,12 +2669,15 @@ html&gt;body{padding:0}&lt;/style&gt;
       const [X,Y]=center(j+1),dir=Math.sign(X-x),color=pipeline[j+1][3];
       if (dir){
         line(x+dir*83*k,y,X-dir*83*k,y,color);
-        const a=[&#x27;원자료&#x27;,&#x27;후보&#x27;,&#x27;&#x27;,&#x27;상태&#x27;,&#x27;유지·목표 비중&#x27;,&#x27;&#x27;,&#x27;배분안&#x27;,&#x27;주문안&#x27;,&#x27;&#x27;,&#x27;학습 표본&#x27;,&#x27;평가 결과&#x27;][j];
+        const a=[&#x27;시세&#x27;,&#x27;후보&#x27;,&#x27;&#x27;,&#x27;상태&#x27;,&#x27;목표 비중&#x27;,&#x27;&#x27;,&#x27;배분안&#x27;,&#x27;승인 후&#x27;,&#x27;&#x27;,&#x27;재생 표본&#x27;,&#x27;평가 결과&#x27;][j];
         caption((x+X)/2,y-11,a);
       } else line(x,y+44*k+52,X,Y-44*k-9,color,j===8);
     });
     const [x,Y]=center(8),z=x+80*k,L=w-23;
-    link(&#x27;M&#x27;+z+&#x27; &#x27;+Y+&#x27;H&#x27;+(L-9)+&#x27;q9 0 9 -9V&#x27;+(top+9)+&#x27;q0 -9 -9 -9H&#x27;+z,A,true);
+    link(&#x27;M&#x27;+z+&#x27; &#x27;+Y+&#x27;H&#x27;+(L-9)+&#x27;q9 0 9 -9V&#x27;+(top+9)+&#x27;q0 -9 -9 -9H&#x27;+z,B,true);
+    const branchY=Y+44*k+66;
+    link(&#x27;M&#x27;+base+&#x27; &#x27;+(Y+44*k+52)+&#x27;V&#x27;+branchY+&#x27;H&#x27;+(x-38)+&#x27;V&#x27;+(Y+d-44*k-6),A,true);
+    caption((base+x)/2,branchY-5,&#x27;관찰 기록&#x27;);
     for(const [i,v] of [&#x27;보유&#x27;,&#x27;미체결&#x27;].entries())caption(L,top+d-4+i*17,v,11.5);
     return Math.ceil(Y+d+44*k+56);
   });
@@ -2706,30 +2772,164 @@ html&gt;body{padding:0}&lt;/style&gt;
     });
     return bottom;
   });
+  const studies=[
+    {
+      id:&#x27;4.6.1&#x27;,name:&#x27;시점·표본&#x27;,icon:&#x27;data&#x27;,owner:&#x27;데이터 · 투자 · 운영 제어&#x27;,
+      question:&#x27;그때 알 수 있었던 정보인가?&#x27;,
+      rows:[
+        [&#x27;근거&#x27;,&#x27;F09 · 기사 날짜와 종가로 계산하면 +32.0bp(444건), 발표 시각과 다음 시가로 계산하면 −6.7bp(458건). 표본도 달라짐&#x27;],
+        [&#x27;시점&#x27;,&#x27;발표·수정 → 실제 수신 → 입력 마감 → 응답 종료 → 위험 승인 → 주문 가능 → 첫 유효 호가&#x27;],
+        [&#x27;표본&#x27;,&#x27;당시 적격 모집단과 제외 사유 보존. 필수 구독 후 남는 용량으로 미선정 종목에서 업종·유동성별 대조 표본 추출. 확률과 시드 기록&#x27;],
+        [&#x27;판정&#x27;,&#x27;틱 순번·정정·재시작 공백·미완성 봉 대조. 재생 불일치나 자료 부족 시 비교 보류. 결측률 별도 표시&#x27;]
+      ]
+    },
+    {
+      id:&#x27;4.6.2&#x27;,name:&#x27;회계·체결&#x27;,icon:&#x27;ledger&#x27;,owner:&#x27;매매 · 데이터&#x27;,
+      question:&#x27;비용과 마감 잔량을 모두 반영했나?&#x27;,
+      rows:[
+        [&#x27;근거&#x27;,&#x27;ARGOS 합성 · 시드 7의 매매 Q 왕복 1회 고정. 비용 0배·기본·2배 손익은 +5,244원·+1,071원·−3,101원. 2배 비용으로 재학습 시 체결 0건&#x27;],
+        [&#x27;원장&#x27;,&#x27;당일 청산 또는 익일 이월 사전 선택. 매도 비용이나 밤사이 가격 변동을 반영하고 잔고·현금·예약·평가손익 대조&#x27;],
+        [&#x27;체결&#x27;,&#x27;주문 가능 시각 이후 첫 틱과 불리한 호가, 지연·시장충격·부분체결·잔량 시험. 5.4 모의 체결 대조 전에는 추정치로 표시&#x27;],
+        [&#x27;비용&#x27;,&#x27;체결을 고정한 재계산과 비용별 재학습 분리. 미끄러짐은 한 번만 차감. 거래가 있을 때만 손익분기 비용 산출&#x27;]
+      ]
+    },
+    {
+      id:&#x27;4.6.3&#x27;,name:&#x27;선정 비교&#x27;,icon:&#x27;research&#x27;,owner:&#x27;투자 · AI&#x27;,
+      question:&#x27;같은 규칙으로 거래할 때 선정 효과가 있나?&#x27;,
+      rows:[
+        [&#x27;근거&#x27;,&#x27;F01 · Kronos의 근거는 중국 일봉 순위 예측. R16 · 국내 공시 후 뉴스 신호는 방향 예측까지 확인, 비용 후 수익은 미확인&#x27;],
+        [&#x27;일봉&#x27;,&#x27;일봉 90개로 다음 10거래일 평균 종가 예측. 현행 규칙·모멘텀·Kronos Small과 Base 비교. 사전학습 종료 시점 점검&#x27;],
+        [&#x27;뉴스&#x27;,&#x27;공시 후 30·60·90·120분 중 주 평가 기간을 사전 지정. LLM은 사건·근거·유효기간 추출. 익명·날짜 제거와 실시간 사전 기록으로 사후 기억 점검&#x27;],
+        [&#x27;판정&#x27;,&#x27;같은 모집단·후보 수·후속 매매 규칙 유지. 가격·거래량 규칙과 업종·유동성별 무작위 선정 대비 첫 거래 가능 가격 이후의 순성과 비교&#x27;]
+      ]
+    },
+    {
+      id:&#x27;4.6.4&#x27;,name:&#x27;매매 비교&#x27;,icon:&#x27;policy&#x27;,owner:&#x27;AI · 매매&#x27;,
+      question:&#x27;같은 종목에서 매매 판단이 이익을 더하나?&#x27;,
+      rows:[
+        [&#x27;근거&#x27;,&#x27;ARGOS 합성 · 기본 비용에서 매매 Q의 시드 7·19·43별 체결은 2·0·0건. 체결이 없으면 낙폭도 0%일 수 있음&#x27;],
+        [&#x27;대조&#x27;,&#x27;후보·초기 자본·한도·체결 조건 고정. 현금·동일 후보 보유·고정 규칙·공유 Q 비교&#x27;],
+        [&#x27;간격&#x27;,&#x27;5분을 기준으로 1분·15분은 별도 실험. 미학습 상태와 유지·거절 원인을 확인한 뒤 소형 PPO 등 후속 후보 검토&#x27;],
+        [&#x27;판정&#x27;,&#x27;같은 날의 비용 후 손익 차이, 평균 투자 비중, 거래대금과 보유 시간 비교. 무거래일·응답 실패도 평가에 포함&#x27;]
+      ]
+    },
+    {
+      id:&#x27;4.6.5&#x27;,name:&#x27;위험·결합&#x27;,icon:&#x27;guard&#x27;,owner:&#x27;투자 · 매매 · AI&#x27;,
+      question:&#x27;투자 비중을 맞춰도 손실이 줄어드나?&#x27;,
+      rows:[
+        [&#x27;근거&#x27;,&#x27;R04 · ETF 배분 재집계에서 48개 설정·시드 조합 모두 고정비중보다 누적수익과 최대낙폭이 큼. 같은 시장 경로 공유&#x27;],
+        [&#x27;위험&#x27;,&#x27;같은 증액 제안에 고정 한도·단순 비중 축소·위험 Q 적용. 훈련·검증에서 평균 투자 비중을 맞추고 고정 안전 한도 유지&#x27;],
+        [&#x27;판정&#x27;,&#x27;최대낙폭·최악의 날·하위 5% 평균 손실·회복 기간과 포기한 수익 대조&#x27;],
+        [&#x27;결합&#x27;,&#x27;선정·매매 각 효과 확인 후 기존·신규 조합 2×2로 상호작용 분리. LLM 직접 판단은 동일 정보·한도와 지연·호출비를 반영한 관찰 전용&#x27;]
+      ]
+    },
+    {
+      id:&#x27;4.6.6&#x27;,name:&#x27;승격 심사&#x27;,icon:&#x27;ticket&#x27;,owner:&#x27;운영 제어 · AI · 인터페이스&#x27;,
+      question:&#x27;보지 않은 기간에도 개선이 유지되나?&#x27;,
+      rows:[
+        [&#x27;근거&#x27;,&#x27;R02 · 1만 스텝 학습의 최고 샤프 0.856, 20개 시드 평균 0.604, 지수 0.654. 최고 시드만 고르면 순위가 뒤집힘&#x27;],
+        [&#x27;등록&#x27;,&#x27;주지표와 최소 실용 이득 사전등록. 학습·검증·봉인한 최종 평가를 시간순으로 분리하고 경계를 넘는 미래값 제거&#x27;],
+        [&#x27;검정&#x27;,&#x27;실패한 설정과 모든 시드 보존. 같은 거래일의 비용 후 차이를 연속 거래일 블록으로 재표본화. 다중 비교는 Holm 보정&#x27;],
+        [&#x27;심사&#x27;,&#x27;신뢰구간 하한이 최소 개선폭을 넘는지, 비용 증가·손실 한도·거래 활동 기준도 통과하는지 검토. 통과·미달·판정 불가 구분. 자동 승격·주문 없음&#x27;]
+      ]
+    }
+  ];
+  let chosen;
+  const gates=get(&#x27;gates&#x27;);
+  const controls=studies.map(study=&gt;{
+    const item=document.createElement(&#x27;li&#x27;);
+    const icon=add(item,&#x27;svg&#x27;,{viewBox:&#x27;-85 -46 170 92&#x27;,&#x27;aria-hidden&#x27;:&#x27;true&#x27;});
+    illustration(icon,study.icon,0,0);
+    const button=document.createElement(&#x27;button&#x27;);
+    button.type=&#x27;button&#x27;;
+    button.className=&#x27;btn&#x27;;
+    button.setAttribute(&#x27;aria-controls&#x27;,&#x27;st-evidence&#x27;);
+    const label=document.createElement(&#x27;span&#x27;);
+    label.append(study.id,document.createElement(&#x27;br&#x27;),study.name);
+    button.append(label);
+    button.addEventListener(&#x27;click&#x27;,()=&gt;{inspect(study);remember()});
+    item.append(button);
+    gates.append(item);
+    return {icon,button};
+  });
+  function inspect(study){
+    if(chosen===study)return;
+    chosen=study;
+    controls.forEach(({button},i)=&gt;button.setAttribute(&#x27;aria-pressed&#x27;,String(studies[i]===study)));
+    get(&#x27;question&#x27;).textContent=study.id+&#x27; · &#x27;+study.question;
+    get(&#x27;owner&#x27;).textContent=study.owner;
+    const body=get(&#x27;findings&#x27;);
+    body.replaceChildren();
+    for(const [key,value] of study.rows){
+      const row=body.insertRow();
+      const heading=document.createElement(&#x27;th&#x27;);
+      heading.scope=&#x27;row&#x27;;
+      heading.className=&#x27;text-nowrap&#x27;;
+      heading.textContent=key;
+      row.append(heading);
+      row.insertCell().textContent=value;
+    }
+  }
+  inspect(studies[0]);
+  // Two shared inputs feed independent comparisons, then one evidence review.
+  draw(&#x27;route&#x27;,gates.getAttribute(&#x27;aria-label&#x27;),({plates,line})=&gt;{
+    const area=gates.getBoundingClientRect();
+    const boxes=controls.map(({icon,button})=&gt;{
+      const box=icon.getBoundingClientRect();
+      return {x:box.left+box.width/2-area.left,y:box.top+box.height/2-area.top,
+        left:box.left-area.left,right:box.right-area.left,
+        top:box.top-area.top,bottom:button.getBoundingClientRect().bottom-area.top};
+    });
+    const down=Math.abs(boxes[0].y-boxes[1].y)&lt;1;
+    const [start,end,axis]=down?[&#x27;top&#x27;,&#x27;bottom&#x27;,&#x27;x&#x27;]:[&#x27;left&#x27;,&#x27;right&#x27;,&#x27;y&#x27;];
+    const point=(u,v)=&gt;down?v+&#x27; &#x27;+u:u+&#x27; &#x27;+v;
+    const inputs=boxes.slice(0,2),comparisons=boxes.slice(2,5),review=boxes.slice(5);
+    for(const [src,dst] of [[inputs,comparisons],[comparisons,review]]){
+      const mid=(src[0][end]+dst[0][start])/2;
+      const offsets=[...src,...dst].map(box=&gt;box[axis]);
+      path(plates,&#x27;M&#x27;+point(mid,Math.min(...offsets))+&#x27;L&#x27;+point(mid,Math.max(...offsets)),A,1.35);
+      for(const box of src)path(plates,&#x27;M&#x27;+point(box[end]+5,box[axis])+&#x27;L&#x27;+point(mid,box[axis]),A,1.35);
+      for(const box of dst){
+        if(down)line(box.x,mid,box.x,box.top-5,A);
+        else line(mid,box.y,box.left-5,box.y,A);
+      }
+    }
+    return Math.ceil(area.height);
+  });
   const tabs=[...root.querySelectorAll(&#x27;[role=&quot;tab&quot;]&#x27;)];
   function remember(){
     const active=tabs.find(b=&gt;b.getAttribute(&#x27;aria-selected&#x27;)===&#x27;true&#x27;)||tabs[0];
     const view=active.getAttribute(&#x27;aria-controls&#x27;);
     window.openai?.setWidgetState?.({
-      modelContent:{level:active.textContent,scenario:view===&#x27;st-g&#x27;?select.selectedOptions[0].textContent:null},
-      privateContent:{view,track:select.value}
+      modelContent:{level:active.textContent,scenario:view===&#x27;st-g&#x27;?select.selectedOptions[0].textContent:null,
+        research:view===&#x27;st-r&#x27;?chosen.id+&#x27; &#x27;+chosen.name:null},
+      privateContent:{view,track:select.value,study:chosen.id}
     })?.catch(()=&gt;{});
   }
   function restore(state){
-    const saved=state?.privateContent;
-    if(!saved)return;
-    if(Object.hasOwn(tracks,saved.track))select.value=saved.track;
-    if(tabs.some(t=&gt;t.getAttribute(&#x27;aria-controls&#x27;)===saved.view)){
-      for(const t of tabs){
-        const id=t.getAttribute(&#x27;aria-controls&#x27;),on=id===saved.view;
-        t.setAttribute(&#x27;aria-selected&#x27;,String(on));
-        t.classList.toggle(&#x27;active&#x27;,on);
-        root.querySelector(&#x27;#&#x27;+id).hidden=!on;
-      }
+    if(!state)return;
+    const saved=state.privateContent||{},content=state.modelContent||{};
+    const current=tabs.find(t=&gt;t.getAttribute(&#x27;aria-controls&#x27;)===saved.view)
+      ||tabs.find(t=&gt;t.textContent===content.level)||tabs[0];
+    const track=[...select.options].find(o=&gt;o.value===saved.track)
+      ||[...select.options].find(o=&gt;o.textContent===content.scenario);
+    select.value=track?.value||&#x27;lost&#x27;;
+    inspect(studies.find(item=&gt;item.id===saved.study)
+      ||studies.find(item=&gt;item.id+&#x27; &#x27;+item.name===content.research)||studies[0]);
+    for(const t of tabs){
+      const on=t===current;
+      t.setAttribute(&#x27;aria-selected&#x27;,String(on));
+      t.classList.toggle(&#x27;active&#x27;,on);
+      root.querySelector(&#x27;#&#x27;+t.getAttribute(&#x27;aria-controls&#x27;)).hidden=!on;
     }
     for(const render of Object.values(renderers))render();
   }
-  for(const tab of tabs) tab.addEventListener(&#x27;click&#x27;,()=&gt;requestAnimationFrame(remember));
+  for(const tab of tabs){
+    tab.addEventListener(&#x27;click&#x27;,()=&gt;requestAnimationFrame(remember));
+    tab.addEventListener(&#x27;keydown&#x27;,event=&gt;{
+      if([&#x27;ArrowRight&#x27;,&#x27;ArrowDown&#x27;,&#x27;ArrowLeft&#x27;,&#x27;ArrowUp&#x27;,&#x27;Home&#x27;,&#x27;End&#x27;].includes(event.key))requestAnimationFrame(remember);
+    });
+  }
   select.addEventListener(&#x27;change&#x27;,()=&gt;{renderers.transaction();remember()});
   restore(window.openai?.widgetState);
   window.addEventListener(&#x27;openai:set_globals&#x27;,event=&gt;restore(event.detail?.globals?.widgetState));
