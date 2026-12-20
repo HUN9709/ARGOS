@@ -138,6 +138,7 @@ class Feed:
         self.cancel = threading.Event()
         self.revision = 0
         self.active = "idle"
+        self.backfill = False
         self.registered = None
         self.live = _live()
         self.connected = False
@@ -231,7 +232,7 @@ class Feed:
                 self.message = "시세 수집 중지 중"
                 self.revision += 1
                 return self.state(account)
-            if self.active != "idle":
+            if self.active != "idle" or self.backfill:
                 raise ValueError("기존 시세 작업을 마친 뒤 다시 시도하세요.")
             if action in ("stream", "history") and not self.registered:
                 raise ValueError("모의투자용 키를 먼저 등록하세요.")

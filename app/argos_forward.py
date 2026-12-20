@@ -1,4 +1,4 @@
-"""Synthetic walk-forward evaluation. No broker, profile or application state in this worker."""
+"""Synthetic and historical walk-forward evaluation. No broker, profile or application state in this worker."""
 from app import argos_stats46 as stats
 from app.argos_studio import SEEDS, INITIAL, learning
 from argos_replay import _digest
@@ -22,7 +22,7 @@ def check(ok, message="실험 조건 또는 기록이 일치하지 않습니다.
         raise ValueError(message)
 
 
-def plan(cfg):
+def plan(cfg,market=None):
     from app import argos_walk as walk, argos_diagnostics46 as diag, argos_feedback as feedback
     check(type(cfg) is dict and cfg.keys() == DEFAULT.keys() and cfg["policy"] in ("carry","liquidate")
           and all(type(cfg[k]) is int and lo <= cfg[k] <= hi for k,(lo,hi) in LIMITS.items()))
@@ -31,11 +31,19 @@ def plan(cfg):
     workload = sum((s["train"][1]-s["train"][0])*cfg["epochs"] for s in splits)
     check(len(splits) <= 32 and workload <= 18000 and len(splits)*cfg["validation_days"] <= 1800,
           "실험이 너무 큽니다. 평가 구간을 늘리거나 학습 횟수를 줄이세요.")
-    return dict(version=VERSION, data_version=walk.VERSION, engine=feedback.VERSION, diagnostic=diag.VERSION,
+    design = dict(version=VERSION, data_version=walk.VERSION, engine=feedback.VERSION, diagnostic=diag.VERSION,
                 learner=learning.VERSION, stats=stats.VERSION, seeds=list(SEEDS), strategies=list(STRATEGIES),
                 initial=INITIAL, schedule=schedule, max_trials=MAX_TRIALS, dataset="synthetic",
                 execution="independent_accounts", primary="paired trade_q minus rule, daily median bp",
                 calibration="nearest validation exposure to risk_q", promoted=False)
+    if market is not None:
+        from app.argos_history import check_market, tape
+        check_market(market)
+        check(len(market["dates"])==cfg["days"] and cfg["seed"]==DEFAULT["seed"],
+              "공통 거래일 수와 자료 설정을 확인하세요.")
+        design.update(dataset="history",market=market,data_version=tape.VERSION,
+                      execution=tape.EXECUTION,assumptions=list(tape.ASSUMPTIONS))
+    return design
 
 
 def _dates(days):
@@ -44,6 +52,8 @@ def _dates(days):
 
 def _fit(book, split, cfg, progress):
     from app import argos_diagnostics46 as diag, argos_walk as walk
+    if not isinstance(book,walk.Sealed):
+        from app import argos_history_tape as walk
     train, valid = book.read(split["train"]), book.read(split["validation"])
     walk.verify_sessions(train,book.fingerprint(split["train"]))
     walk.verify_sessions(valid,book.fingerprint(split["validation"]))
@@ -64,6 +74,8 @@ def _fit(book, split, cfg, progress):
 def _evaluate(frozen, days, cfg, progress):
     from app import argos_diagnostics46 as diag, argos_walk as walk, argos_feedback as feedback
     check(frozen["validation_dates"][-1] < _dates(days)[0])
+    if days[0][0].get("execution")=="minute_open_proxy":
+        from app import argos_history_tape as walk
     walk.verify_sessions(days)
     execution = {key:cfg[key] for key in EXECUTION}
     accounts, comparisons = [], []
@@ -162,12 +174,17 @@ def experiment(payload, emit):
     from app import argos_walk as walk, argos_diagnostics46 as diag
     record = payload["registration"]
     cfg = record["config"]
-    check(_digest(record["plan"]) == _digest(plan(cfg)))
+    market = record["plan"].get("market")
+    check(_digest(record["plan"]) == _digest(plan(cfg,market)))
     schedule = record["plan"]["schedule"]
     final = payload["phase"] == "final"
     check(final or payload["phase"] == "walk")
     emit(1,"분할과 자료 버전 대조")
-    book = walk.Sealed(schedule,cfg["seed"])
+    if market:
+        from app.argos_history import book_for
+        book = book_for(schedule,market,payload["rows"],final)
+    else:
+        book = walk.Sealed(schedule,cfg["seed"])
     parts, reference = [], None
     if final:
         selection = payload["selection"]
@@ -181,8 +198,9 @@ def experiment(payload, emit):
         days = book.open_final(selection_id)
         parts.append(_evaluate(frozen,days,cfg,lambda i,m:emit(10+i*25, "최종 평가 · "+m)))
     else:
-        emit(4,"기존 합성 6일 · 무거래 원인과 비용 효과 분리")
-        reference = diag.diagnose()
+        if not market:
+            emit(4,"기존 합성 6일 · 무거래 원인과 비용 효과 분리")
+            reference = diag.diagnose()
         n = len(schedule["folds"])
         for j,split in enumerate(schedule["folds"]):
             def progress(i,m):
@@ -195,6 +213,9 @@ def experiment(payload, emit):
     emit(96,"비용 후 일별 수익률과 거래일 통계 대조")
     report,metrics = _report(parts,cfg)
     report.update(run_id=payload["run_id"],phase=payload["phase"],selection_id=selection_id)
+    if market:
+        report.update(decision="보관 분봉 연구 전용",dataset=market["source"],data_id=market["id"],
+                      assumptions=record["plan"]["assumptions"])
     if reference:
         report["reference"] = _reference_table(reference)
     return dict(version=VERSION, registration=record, report=report, reference=reference, selection=selection,

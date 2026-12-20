@@ -51,11 +51,21 @@ def verify_result(data, record, phase, rid, frozen_id=None):
         check(all(value == data["evidence"][0][key] for key,value in frozen.items()))
 
 
+def _bounds(cfg, market, final=False):
+    # Track exposure by symbol and date. A new import, different seed or partially
+    # overlapping basket must not reopen dates that were already evaluated.
+    n = cfg["days"] - (0 if final else cfg["holdout_days"])
+    if market:
+        return market["symbols"], int(market["dates"][n-1].replace("-",""))
+    return [cfg["seed"]], n
+
+
 class Registry:
     """Serialize admission with a database head check before starting any worker."""
 
     def __init__(self, owner):
         self.owner = owner
+        self.history_source = None
         self.lock = threading.RLock()
         self.job = self.thread = self.active = None
         self.closed = False
@@ -79,13 +89,16 @@ class Registry:
             record = self.records[event["registration_id"]]
             cfg = record["config"]
             check(rid not in self.history and event["phase"] in ("walk","final"))
-            limit = cfg["days"] - (cfg["holdout_days"] if event["phase"] == "walk" else 0)
-            seed = cfg["seed"]
-            self.highwater[seed] = max(limit, self.highwater.get(seed,0))
-            if event["phase"] == "walk":
-                key = (seed,limit)
-                self.trials[key] = self.trials.get(key,0)+1
+            market = record["plan"].get("market")
+            groups,limit = _bounds(cfg, market, event["phase"]=="final")
+            for key in groups:
+                self.highwater[key] = max(limit, self.highwater.get(key,0))
+                if event["phase"] == "walk":
+                    self.trials[key,limit] = self.trials.get((key,limit),0)+1
             self.history[rid] = dict(event, status="interrupted", config=cfg, label=record["label"])
+            if market:
+                self.history[rid].update(data_id=market["id"],dataset=market["source"],symbols=groups,limit=limit,
+                                         input_id=_digest([market["symbols"],market["dates"],market["day_digests"]]))
         else:
             check(kind in ("complete","cancelled","failed") and self.history[rid]["status"]=="interrupted")
             self.history[rid].update(status=kind, **event["summary"])
@@ -137,10 +150,13 @@ class Registry:
         verify_result(data,self.records[item["registration_id"]],item["phase"],rid,item["selection_id"])
         return data
 
-    def _admission(self, cfg):
-        if self.highwater.get(cfg["seed"],0) > cfg["days"]-cfg["holdout_days"]:
+    def _admission(self, cfg, market=None):
+        groups,limit = _bounds(cfg,market)
+        if any(self.highwater.get(key,0) > limit for key in groups):
+            if market:
+                return "이 종목의 최종 기간을 이미 열었습니다. 더 최근의 미사용 구간이 필요합니다."
             return "이 자료의 최종 구간은 이미 열렸습니다. 아직 보지 않은 기간 또는 새 자료 시드를 선택하세요."
-        if self.trials.get((cfg["seed"],cfg["days"]-cfg["holdout_days"]),0) >= MAX_TRIALS:
+        if any(self.trials.get((key,limit),0) >= MAX_TRIALS for key in groups):
             return "이 자료의 실험 횟수를 모두 사용했습니다."
         return ""
 
@@ -188,12 +204,16 @@ class Registry:
                 self.message, self.error = "저장된 결과 조회", ""
                 return self.state()
             if op=="register":
-                check(args=={"label","config"})
+                check(args in ({"label","config"},{"label","config","dataset_token"}))
+                market = None
+                if "dataset_token" in args:
+                    check(self.history_source is not None)
+                    market = self.history_source.freeze(body["dataset_token"])
                 label = body["label"]
                 check(type(label) is str and 1 <= len(label.strip()) <= 48 and label.isprintable())
                 cfg = deepcopy(body["config"])
-                design = plan(cfg)
-                blocked = self._admission(cfg)
+                design = plan(cfg,market)
+                blocked = self._admission(cfg,market)
                 check(not blocked,blocked)
                 self._append(dict(kind="register",id=uuid4().hex,label=label.strip(),config=cfg,
                                   plan=design,registered_at=_now()))
@@ -203,7 +223,8 @@ class Registry:
             check(op in ("walk","final") and op==expected and self.current
                   and body.get("registration_id")==self.current)
             record = self.records[self.current]
-            check(_digest(record["plan"]) == _digest(plan(record["config"])))
+            market = record["plan"].get("market")
+            check(_digest(record["plan"]) == _digest(plan(record["config"],market)))
             rid = uuid4().hex
             payload = dict(phase=op,run_id=rid,registration=record)
             if op=="final":
@@ -213,7 +234,7 @@ class Registry:
                 payload.update(selection_id=body["selection_id"], selection=data["selection"])
             else:
                 check(args=={"registration_id"})
-                blocked = self._admission(record["config"])
+                blocked = self._admission(record["config"],market)
                 check(not blocked,blocked)
             # Persist consumption first. An interrupted final cannot be retried with new settings.
             self._append(dict(kind="start",id=rid,phase=op,registration_id=self.current,
@@ -233,6 +254,8 @@ class Registry:
         job = self.job
         rid = payload["run_id"]
         try:
+            if "market" in payload["registration"]["plan"]:
+                payload["rows"] = self.history_source.selected_rows(payload["registration"],payload["phase"]=="final")
             archive = job.run(payload,self._progress)
             verify_result(archive,payload["registration"],payload["phase"],rid,payload.get("selection_id"))
             report = archive["report"]

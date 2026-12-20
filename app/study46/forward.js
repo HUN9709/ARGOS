@@ -36,6 +36,10 @@
   const label = () => el('label').value.trim();
   const long = t => {const s=node('span',t); s.className='fw-wrap'; return s;};
   let state, dirty=false, waiting=false, timer, view='returns', lastID;
+  const sourceName={kiwoom_mock:'키움 모의',demo:'합성 예제',csv:'CSV'};
+  let market=null, datasetToken='';
+  const sameMarket=(a,b)=>a?.id===b?.id && a?.start===b?.start && a?.end===b?.end &&
+    a?.symbols.join()===b?.symbols.join() && a?.snapshot===b?.snapshot;
   function form(config,name) {
     for (const k of keys) el(k).value=config[k];
     el('label').value=name;
@@ -59,7 +63,10 @@
         const s=node('span');s.style.flex=String(v);s.style.backgroundColor=color;el('ruler').append(s);
       }
     }
-    const trials=state?.history.filter(r=>r.phase==='walk' && r.config.seed===c.seed
+    const limit=Number(market?.dates[c.days-c.holdout_days-1]?.replaceAll('-',''));
+    const trials=market ? Math.max(...market.symbols.map(symbol=>state?.history.filter(r=>
+      r.phase==='walk' && r.limit===limit && r.symbols?.includes(symbol)).length||0)) :
+      state?.history.filter(r=>!r.data_id && r.phase==='walk' && r.config.seed===c.seed
       && r.config.days-r.config.holdout_days===c.days-c.holdout_days).length||0;
     el('budget').textContent='같은 자료 시도 '+trials+' / '+(state?.max_trials||5);
     return Boolean(valid);
@@ -67,10 +74,19 @@
   function controls() {
     const cfg=val(),r=state?.registration, valid=schedule(cfg);
     const busy=!state || waiting || state.busy || finished;
-    const same=valid && r && r.label===label() && equal(cfg,r.config);
+    const same=valid && r && r.label===label() && equal(cfg,r.config)
+      && sameMarket(market,r.plan.market);
+    for(const key of ['days','seed','preset'])el(key).disabled=!!market;
+    el('synthetic').hidden=!market;
+    el('synthetic').disabled=busy;
+    el('source').textContent=market ? sourceName[market.source]+' · '+market.id.slice(0,8)+' · '+
+      market.symbols.join(', ')+' · '+market.dates[0]+' ~ '+market.dates.at(-1)+' · 공통 '+market.dates.length+
+      '일. 오전 55분만 사용하며 판단 1분 뒤 봉의 시가로 최대 1주 체결을 가정합니다.'+
+      (!datasetToken?' 새 실험을 등록하려면 과거 시세에서 다시 검사하세요.':'') :
+      '합성 시세 · 가상 3종목을 09시 15분부터 5분마다 관찰합니다. 자료 시드를 고정하면 같은 시세로 설정을 비교할 수 있습니다.';
     el('fields').disabled=busy;
     el('refresh').disabled=waiting || finished;
-    el('register').disabled=busy || !valid;
+    el('register').disabled=busy || !valid || (!!market && !datasetToken);
     el('walk').disabled=busy || !same || state?.next_action!=='walk';
     el('cancel').disabled=waiting || !state?.busy || finished;
     el('export').disabled=busy || !state?.report;
@@ -160,7 +176,7 @@
         ['비교 가능한 위험 실험',r.matched+' / '+r.comparisons],['무거래 시드',r.metrics.zero_trade_seeds.join(', ')||'없음']]) {
       const c=node('div',k);c.append(node('b',v));el('metrics').append(c);
     }
-    el('reason').textContent='합성 연구 전용 · '+r.metrics.reason+' 매매 Q와 규칙의 일별 차이를 같은 시드끼리 계산합니다. 구간별 자산은 독립적이며 운영 승격은 없습니다.'+
+    el('reason').textContent=(r.dataset?sourceName[r.dataset]+' · '+r.data_id.slice(0,8)+' · 분봉 시가 가정 · ':'합성 연구 전용 · ')+r.metrics.reason+' 매매 Q와 규칙의 일별 차이를 같은 시드끼리 계산합니다. 구간별 자산은 독립적이며 운영 승격은 없습니다.'+
       (r.metrics.ci95_bps ? ' 95% 구간 '+r.metrics.ci95_bps.map(bp).join(' ~ ')+' · 보정 p값 '+num(r.metrics.p_holm):'');
     detail();
   }
@@ -168,7 +184,7 @@
     const a=state.history.find(h=>h.id===state.selected),b=state.history.find(h=>h.id===el('against').value);
     const box=el('delta');box.replaceChildren();
     if(!a || !b)return;
-    const aligned=a.phase===b.phase && a.config.seed===b.config.seed && days.every(k=>a.config[k]===b.config[k]);
+    const aligned=a.input_id===b.input_id && a.phase===b.phase && a.config.seed===b.config.seed && days.every(k=>a.config[k]===b.config[k]);
     const changed=keys.filter(k=>a.config[k]!==b.config[k]).map(k=>(fields[k]?.[0]||({policy:'장 종료',window:'학습 방식'})[k])+' '+b.config[k]+' → '+a.config[k]);
     box.append(node('p',(aligned?'같은 평가 구간입니다. 현재 결과에서 비교 실행의 수익률을 뺍니다.':'자료 또는 구간이 달라 수익률 차이를 계산하지 않습니다.')+' '+(changed.join(' · ')||'동일한 설정입니다.')));
     table(box,['전략','시드','현재 (%)','비교 (%)','차이 (%p)'],a.rows.map(x=>{
@@ -179,7 +195,7 @@
   function history() {
     const box=el('history'), against=el('against'), selected=against.value;
     box.replaceChildren();against.replaceChildren(new Option('비교할 실행 선택',''));
-    if(state.history.length) table(box,['실험','유형','시작 시각','자료 시드','학습 반복','평가일','개선폭','상태'],state.history.map(h=>{
+    if(state.history.length) table(box,['실험','유형','시작 시각','자료 / 시드','학습 반복','평가일','개선폭','상태'],state.history.map(h=>{
       let action=statuses[h.status];
       if(h.status==='complete'){
         action=node('button',h.id===state.selected?'선택됨':'열기');action.dataset.run=h.id;
@@ -187,7 +203,7 @@
         if(h.id!==state.selected)against.add(new Option(h.label+' · '+stages[h.phase]+' · '+h.id.slice(0,8),h.id));
       }
       return [long(h.label+' · '+h.id.slice(0,8)),stages[h.phase],h.started_at.slice(0,19).replace('T',' '),
-              h.config.seed,h.config.epochs,h.days||'—',bp(h.metrics?.median_edge_bps),action];
+              h.data_id?sourceName[h.dataset]+' '+h.data_id.slice(0,6):h.config.seed,h.config.epochs,h.days||'—',bp(h.metrics?.median_edge_bps),action];
     }),state.history.findIndex(h=>h.id===state.selected));
     else box.append(node('p','저장된 실행이 없습니다.'));
     el('comparison').hidden=against.options.length<2||!state.selected||state.busy;
@@ -198,9 +214,14 @@
     if(s.order_enabled!==false || !Number.isInteger(s.revision) || !Array.isArray(s.history)
       || (s.report && (s.report.run_id!==s.selected || s.report.promoted!==false || s.report.external_requests!==0)))throw Error();
     state=s;
-    if(!dirty)form(s.registration?.config||s.defaults,s.registration?.label||'기본 전략 비교');
+    if(!dirty){
+      const registered=s.registration?.plan.market||null;
+      if(!sameMarket(registered,market))datasetToken='';
+      market=registered;
+      form(s.registration?.config||s.defaults,s.registration?.label||'기본 전략 비교');
+    }
     if(lastID!==s.source || s.source!==s.selected){el('confirm').checked=false;lastID=s.source;}
-    el('status').textContent=s.busy?'검증 중 '+s.progress+'%':'합성 시세 · 주문 잠금';
+    el('status').textContent=s.busy?'검증 중 '+s.progress+'%':(market?sourceName[market.source]:'합성 시세')+' · 주문 잠금';
     el('message').textContent=s.message;el('error').textContent=s.error;
     el('progress').hidden=!s.busy;el('progress').value=s.progress;
     el('seal').hidden=s.next_action!=='final'||s.busy;
@@ -238,7 +259,27 @@
     controls();
   };
   el('confirm').onchange=controls;
-  el('register').onclick=()=>request('register',{label:label(),config:val()});
+  el('register').onclick=()=>request('register',{label:label(),config:val(),...(market?{dataset_token:datasetToken}:{})});
+  el('synthetic').onclick=()=>{
+    market=null;datasetToken='';dirty=true;el('confirm').checked=false;
+    form(state.defaults,'기본 전략 비교');el('status').textContent='합성 시세 · 주문 잠금';controls();
+  };
+  window.addEventListener('argos-history',e=>{
+    el('panel').open=true;
+    el('panel').scrollIntoView({block:'start'});
+    if(waiting || state?.busy){el('error').textContent='진행 중인 작업이 끝나면 자료를 다시 선택하세요.';return;}
+    market=e.detail.market;datasetToken=e.detail.token;dirty=true;
+    const n=market.dates.length;
+    const [train,valid,test,final]=presets[n]||[.32,.10,.16,.2].map(p=>Math.max(1,Math.floor(n*p)));
+    const gap=n>=12?1:0;
+    const load=()=>{
+      form({...state.defaults,days:n,train_days:train,validation_days:valid,test_days:test,holdout_days:final,gap_days:gap},
+        sourceName[market.source]+' '+n+'일 비교');
+      el('confirm').checked=false;
+      el('status').textContent=sourceName[market.source]+' · 주문 잠금';controls();
+    };
+    if(state)load();else request().then(()=>{if(state)load();});
+  });
   el('walk').onclick=()=>request('walk',{registration_id:state.registration.id});
   el('final').onclick=()=>{
     const item=state.history.find(h=>h.id===state.source);
@@ -246,6 +287,9 @@
   };
   el('copy').onclick=()=>{
     const item=state.history.find(h=>h.id===state.selected);
+    if(item.data_id!==market?.id || (market && (item.symbols.join()!==market.symbols.join() || item.config.days!==market.dates.length))){
+      el('error').textContent='같은 자료, 종목, 일수에서만 설정을 불러올 수 있습니다. 먼저 실험에 사용할 자료를 선택하세요.';return;
+    }
     form(item.config,item.label);dirty=true;el('confirm').checked=false;controls();
   };
   el('cancel').onclick=()=>request('cancel');

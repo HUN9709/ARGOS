@@ -1,0 +1,29 @@
+#hs-panel{margin-top:17px;min-width:0;border:1px solid #b9dcd6;border-radius:13px;background:var(--paper,#fff);overflow:hidden;color:#183651;font-size:14px}
+#hs-panel [hidden]{display:none!important}
+#hs-panel>summary,.hs-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#hs-panel>summary{padding:16px 20px;cursor:pointer;background:#eaf8f6;color:#09655c;font-size:16px}
+#hs-panel>summary:before{content:"›";line-height:1;font-size:22px}
+#hs-panel[open]>summary:before{transform:rotate(90deg)}
+#hs-panel>summary span{border-radius:7px;padding:4px 9px;background:#c9eee8;font-weight:700;font-size:12px}
+#hs-panel small{font-size:13px;margin-left:auto;color:#365771}
+#hs-panel .hs-body{padding:clamp(12px,2vw,24px);min-width:0}
+#hs-panel .hs-line{justify-content:space-between}
+#hs-panel .hs-split{border-top:1px solid #dce5f0;padding:16px 0 10px;margin-top:16px}
+#hs-panel h2{margin:0;font-size:17px;letter-spacing:-.02em}
+#hs-panel fieldset{min-inline-size:0;border:0;margin:0;padding:0}
+#hs-panel label{display:grid;gap:6px;font-weight:500;font-size:13px;min-width:0;color:#304c72}
+#hs-panel .hs-check{display:flex;align-items:flex-start;gap:8px;margin:14px 0;line-height:1.6}
+#hs-panel .hs-check input{flex-shrink:0}
+#hs-panel input:not([type=checkbox]),#hs-panel select{min-width:0;max-width:100%;width:100%;height:38px;padding:7px 9px;border-radius:8px;border:1px solid #cad7e8;color:#152f54;background:white;font:inherit;box-sizing:border-box}
+#hs-panel .hs-grid{margin:14px 0;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr))}
+#hs-panel p,#hs-panel .hs-note{font-size:13px;line-height:1.7;margin:10px 0;color:#425e77;overflow-wrap:anywhere;white-space:pre-line}
+#hs-panel .hs-note{background:#f1f7fa;border-radius:9px;padding:12px 14px}
+#hs-panel .hs-note.partial{background:#fff4de;color:#754008}
+#hs-panel #hs-error{color:#a72c25;font-weight:600}
+#hs-panel details>summary{cursor:pointer;color:#186e77}
+#hs-panel pre{overflow:auto;padding:12px;background:#f2f6fb}
+#hs-panel button{min-height:36px;height:auto;border-radius:8px;border:1px solid #bdd3de;padding:7px 12px;color:#24466d;background:white;font-size:13px;font-weight:600;cursor:pointer}
+#hs-panel #hs-attach:enabled,#hs-panel #hs-collect:enabled{background:#076e65;color:white;border-color:#076e65}
+#hs-panel button:disabled{background:#edf1f7;border-color:#e8eef6;color:#70829a;cursor:default}
+#hs-panel button:hover:enabled{box-shadow:0 0 0 2px #b4e2dc}
+#hs-progress{width:100%;accent-color:#09655c}

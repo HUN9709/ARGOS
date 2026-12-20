@@ -1,0 +1,60 @@
+<details id="hs-panel">
+  <summary><strong>과거 시세</strong><span>연구 자료</span><small id="hs-status">로컬 저장 · 주문 잠금</small></summary>
+  <div class="hs-body">
+    <div class="hs-line"><h2>자료 가져오기</h2><button type="button" id="hs-refresh">새로고침</button></div>
+    <fieldset id="hs-fields" disabled>
+      <div class="hs-grid">
+        <label>자료 출처<select id="hs-source">
+          <option value="demo">예제 · 합성 1분봉</option><option value="csv">CSV 파일</option><option value="kiwoom">키움 모의 서버</option>
+        </select></label>
+        <label id="hs-base" hidden>저장 방식<select id="hs-parent"></select></label>
+      </div>
+      <div id="hs-example">
+        <p>가상 3종목의 84일치 오전 1분봉을 만듭니다. 키나 외부 연결 없이 전체 과정을 확인할 수 있습니다.</p>
+        <button type="button" id="hs-demo">예제 13,860행 생성</button>
+      </div>
+      <div id="hs-local" hidden>
+        <div class="hs-grid">
+          <label>UTF-8 CSV · 최대 64 MiB<input type="file" id="hs-file" accept=".csv,text/csv"></label>
+          <label>가격 기준<select id="hs-basis"><option value="raw">원주가</option><option value="adjusted">수정주가 · 보관용</option></select></label>
+        </div>
+        <details><summary>CSV 형식 보기</summary>
+          <pre>symbol,date,time,interval,open,high,low,close,volume
+005930,2025-12-15,09:00,1m,72000,72100,71900,72050,1300</pre>
+          <p>시작 시각은 한국 시간입니다. 한 파일에 1m, 5m, 1d 중 한 주기만 넣고, 일봉은 00:00으로 표시하세요. 종목코드는 앞의 0을 포함해 여섯 자리입니다.</p>
+        </details>
+        <label class="hs-check"><input type="checkbox" id="hs-replace" disabled>기존 봉과 다른 값을 새 버전에 정정합니다. 원본은 유지됩니다.</label>
+        <button type="button" id="hs-import" disabled>파일 가져오기</button>
+      </div>
+      <div id="hs-remote" hidden>
+        <div class="hs-grid">
+          <label>종목코드 · 최대 20개<input id="hs-codes" value="005930" maxlength="180"></label>
+          <label>조회 시작일<input type="date" id="hs-from"></label><label>종료일<input type="date" id="hs-to"></label>
+          <label>주기<select id="hs-interval"><option value="1m">1분봉</option><option value="5m">5분봉 · 보관용</option></select></label>
+          <label>전체 페이지 한도<input type="number" id="hs-pages" min="1" max="1000" value="3" required></label>
+        </div>
+        <p>등록된 모의 키로 원주가를 조회합니다. 쉼표로 종목을 구분하세요. 종목 순서대로 최신 봉부터 받으므로 한도에 도달하면 일부 기간이나 종목이 빠질 수 있습니다.</p>
+        <label class="hs-check"><input type="checkbox" id="hs-consent" autocomplete="off">이번에만 키움 모의 서버 인증과 분봉 조회를 허용합니다. 계좌 조회·주문은 없습니다.</label>
+        <button type="button" id="hs-collect" disabled>모의 분봉 조회</button>
+      </div>
+      <p id="hs-rights" hidden>개인 연구용 저장과 이용이 허용된 자료만 가져오세요. 내보낸 파일은 평문입니다.</p>
+    </fieldset>
+    <div class="hs-line"><p id="hs-message" role="status"></p><button id="hs-cancel" type="button" hidden>중지</button></div>
+    <progress id="hs-progress" max="100" value="0" hidden></progress>
+    <p id="hs-error" role="alert"></p>
+    <div class="hs-note" id="hs-coverage" hidden></div>
+    <div class="hs-line hs-split"><h2>보관된 버전</h2><button id="hs-download" type="button" disabled>CSV 저장</button></div>
+    <label>자료 선택<select id="hs-dataset" disabled></select></label>
+    <div id="hs-info" class="hs-note"></div>
+    <fieldset id="hs-selection" disabled>
+      <div class="hs-grid">
+        <label>검사할 종목 · 최대 6개<input id="hs-symbols" maxlength="70"></label>
+        <label>시작일<input type="date" id="hs-start"></label><label>종료일<input type="date" id="hs-end"></label>
+      </div>
+      <p>원주가 1분봉만 사용합니다. 선택한 모든 종목에 09:00~09:54의 55개 봉이 있는 날을 검사합니다. 누락된 값은 채우지 않습니다.</p>
+      <button type="button" id="hs-prepare">공통 거래일 검사</button>
+      <div id="hs-quality" class="hs-note" hidden></div>
+      <button id="hs-attach" type="button" disabled>순차 검증에 사용</button>
+    </fieldset>
+  </div>
+</details>

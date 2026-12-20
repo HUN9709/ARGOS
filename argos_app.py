@@ -36,13 +36,15 @@ from app.argos_newsroom import Newsroom
 from app.argos_studio import Studio
 from app.argos_study46 import Study
 from app.argos_registry import Registry
+from app.argos_history import History
 
 
 BASE = directory("interface")
 STUDY_BASE = Path(__file__).resolve().parent / "app" / "study46"
-STUDY_FILES = ("panel.html", "panel.css", "panel.js", "forward.html", "forward.css", "forward.js")
-RESEARCH = ("/newsroom", "/studio", "/study46", "/forward")
-EXPORTS = ("/studio/export", "/study46/export", "/forward/export")
+STUDY_FILES = ("panel.html", "panel.css", "panel.js", "forward.html", "forward.css", "forward.js",
+               "history.html", "history.css", "history.js")
+RESEARCH = ("/newsroom", "/studio", "/study46", "/forward", "/history")
+EXPORTS = ("/studio/export", "/study46/export", "/forward/export", "/history/export")
 FILES = ("index.html", "app.css", "app.js", "dashboard.html", "recipes.js", "studio.js", "studio.css",
          "replay.js", "replay.css", "compare.js", "compare.css", "lab.js", "lab.css",
          "shadow.js", "shadow.css", "broker.js", "broker.css", "feed.js", "feed.css",
@@ -133,7 +135,8 @@ class Handler(BaseHTTPRequestHandler):
         name = "index.html" if self.path == "/" else self.path[1:]
         if name == "favicon.ico":
             return self.reply(200, (Path(__file__).parent / "app" / "argos.ico").read_bytes(), "image/x-icon")
-        if name in ("study46/panel.css", "study46/panel.js", "study46/forward.css", "study46/forward.js"):
+        if name in ("study46/panel.css", "study46/panel.js", "study46/forward.css", "study46/forward.js",
+                    "study46/history.css", "study46/history.js"):
             asset = STUDY_BASE / name.partition("/")[2]
             return self.reply(200, asset.read_bytes(), TYPES[asset.suffix])
         if name not in FILES:
@@ -144,7 +147,7 @@ class Handler(BaseHTTPRequestHandler):
             for tag, fragment in FRAGMENTS.items():
                 content = content.replace(tag, (BASE / fragment).read_bytes())
             anchor = b'<p id="rl-error" class="ops-error" role="alert"></p>'
-            panels = b"".join((STUDY_BASE / part).read_bytes() for part in ("forward.html","panel.html"))
+            panels = b"".join((STUDY_BASE / part).read_bytes() for part in ("history.html","forward.html","panel.html"))
             content = content.replace(anchor, anchor + panels, 1)
             content = content.replace(b"<!--ARGOS_EXTRA_HEAD-->",
                                       b'<link rel="stylesheet" href="research-panels.css">'
@@ -152,7 +155,9 @@ class Handler(BaseHTTPRequestHandler):
                                       b'<link rel="stylesheet" href="study46/panel.css">'
                                       b'<script src="study46/panel.js" defer></script>'
                                       b'<link rel="stylesheet" href="study46/forward.css">'
-                                      b'<script src="study46/forward.js" defer></script>')
+                                      b'<script src="study46/forward.js" defer></script>'
+                                      b'<link rel="stylesheet" href="study46/history.css">'
+                                      b'<script src="study46/history.js" defer></script>')
             content = content.replace(b'content="offline"', b'content="' + self.server.token.encode() + b'"')
         elif name == "dashboard.html":
             # Offer a same-origin shortcut without giving the example dashboard a session token.
@@ -210,7 +215,7 @@ class Handler(BaseHTTPRequestHandler):
         worker = getattr(self.server, route.split("/")[1])
         exporting = route in EXPORTS
         if exporting:
-            match = re.fullmatch(r"/(?:studio|study46|forward)/export\?run_id=([a-f0-9]{32})", self.path)
+            match = re.fullmatch(r"/(?:studio|study46|forward|history)/export\?run_id=([a-f0-9]{32})", self.path)
             if not match:
                 return self.reply(400, {})
         elif self.path != route:
@@ -218,7 +223,7 @@ class Handler(BaseHTTPRequestHandler):
         if post:
             try:
                 size = int(self.headers.get("Content-Length", "0"))
-                if not 0 < size <= 16384:
+                if not 0 < size <= (68*1024*1024 if route=="/history" else 16384):
                     raise ValueError
                 body = json.loads(self.rfile.read(size), object_pairs_hook=unique_fields,
                                   parse_constant=reject_constant)
@@ -229,7 +234,11 @@ class Handler(BaseHTTPRequestHandler):
         self.server.last = time.monotonic()
         try:
             if exporting:
+                if route=="/history/export":
+                    return self.reply(200, worker.export(match[1]).encode("utf-8-sig"), "text/csv")
                 return self.reply(200, worker.export(match[1]))
+            if post and route=="/history" and body.get("action")=="kiwoom" and not self.authorized("feed","collect"):
+                return self.reply(403, {})
             result = worker.command(body) if post else worker.state()
             if result.get("order_enabled") is not False:
                 raise ValueError
@@ -520,6 +529,8 @@ class LocalApp(HTTPServer):
             self.forward = Registry(self.studio)
             self.gateway = Gateway(self.scope, self.app.account["account_id"], self.app.interrupt)
             self.feed = Feed(self.scope, self.app.account["account_id"])
+            self.history = History(self.studio, self.feed)
+            self.forward.history_source = self.history
             self.comparisons = Comparisons(self.db)
             self.lab = Lab(self.db)
             self.diagnostics = Diagnostics(self.scope, self.app.account["account_id"])
@@ -528,7 +539,7 @@ class LocalApp(HTTPServer):
             self.feed.observer = self.observation
             self.observation.research_active = lambda: any(
                 worker.thread and worker.thread.is_alive()
-                for worker in (self.lab, self.diagnostics, self.studio, self.study46, self.forward))
+                for worker in (self.lab, self.diagnostics, self.studio, self.study46, self.forward, self.history))
         except BaseException:
             self.server_close()
             raise
@@ -548,7 +559,7 @@ class LocalApp(HTTPServer):
 
     def close_research(self):
         if not getattr(self, "research_closed", False):
-            for name in ("newsroom", "forward", "study46", "studio"):
+            for name in ("newsroom", "forward", "history", "study46", "studio"):
                 if hasattr(self, name):
                     getattr(self, name).close()
             self.research_closed = True
@@ -665,7 +676,7 @@ class LocalApp(HTTPServer):
         if self.auto_backup:
             from app.argos_backup import automatic
             workers = (self.feed.thread, self.observation.thread, self.export.thread, self.studio.thread,
-                       self.study46.thread, self.forward.thread,
+                       self.study46.thread, self.forward.thread, self.history.thread,
                        getattr(self.newsroom, "thread", None))
             result = (dict(status="failed") if any(t and t.is_alive() for t in workers)
                       else automatic(self.scope))
