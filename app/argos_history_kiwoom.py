@@ -143,6 +143,52 @@ def _expected(start, end, size):
     return weekdays*((_CLOSE-_OPEN)//size)
 
 
+def pages_for(client, symbol, start, end, interval, max_pages, cancel, cutoff, *, include_close=False):
+    """Validate one descending chain. Never expose the continuation token to storage."""
+    size, first, last = _INTERVAL[interval], _date(start), _date(end)
+    step = timedelta(minutes=size)
+    previous, previous_bar, cursor, seen = None, None, "", set()
+    for _ in range(max_pages):
+        if cancel.is_set():
+            return
+        response = _page(client, symbol, end, size, cursor, cancel)
+        if response is None:
+            return
+        bars, cursor = response
+        if cursor:
+            _require(cursor not in seen)
+            seen.add(cursor)
+        before = previous
+        rows = []
+        duplicates = outside_session = outside_dates = unfinished = 0
+        for raw in bars:
+            stamp, bar = _bar(raw, symbol, interval)
+            _require(previous is None or stamp <= previous)
+            if stamp == previous:
+                _require(bar == previous_bar)
+                duplicates += 1
+                continue
+            previous, previous_bar = stamp, bar
+            minute = stamp.hour*60 + stamp.minute
+            # A 15:30 print can mark the close, never another ordinary trading minute.
+            # _bar has already checked that open and close fall within [low, high].
+            closing = include_close and size == 1 and minute == _CLOSE and bar["low"] == bar["high"]
+            if not first <= stamp.date() <= last:
+                outside_dates += 1
+            elif stamp.weekday() >= 5 or not (_OPEN <= minute < _CLOSE or closing):
+                outside_session += 1
+            elif stamp + step > cutoff:
+                unfinished += 1
+            else:
+                rows.append(bar)
+        _require(not cursor or previous != before)
+        finished = not cursor or (previous.date(), previous.hour*60+previous.minute) <= (first, _OPEN)
+        yield dict(rows=rows, finished=finished, oldest=previous, duplicates=duplicates,
+                   outside_session=outside_session, outside_dates=outside_dates, unfinished=unfinished)
+        if finished:
+            return
+
+
 def collect(client, *, symbols, start, end, interval, max_pages, cancel, progress):
     """Return verified rows and explicit coverage. max_pages caps all chart calls combined.
 
@@ -156,53 +202,27 @@ def collect(client, *, symbols, start, end, interval, max_pages, cancel, progres
     cutoff, size = _now(), _INTERVAL[interval]
     first, last = _date(start), _date(end)
     expected = _expected(first, last, size)
-    step = timedelta(minutes=size)
     rows, boundaries = [], []
     pages = duplicates = outside_session = outside_dates = unfinished = 0
     limited = False
     for index, symbol in enumerate(symbols):
-        previous, previous_bar, cursor, seen = None, None, "", set()
         offset, start_page = len(rows), pages
-        while not cancel.is_set():
-            if pages == max_pages:
-                limited = True
-                break
-            response = _page(client, symbol, end, size, cursor, cancel)
-            if response is None:
-                break
-            bars, cursor = response
+        finished = False
+        for page in pages_for(client, symbol, start, end, interval, max_pages-pages, cancel, cutoff):
             pages += 1
-            if cursor:
-                _require(cursor not in seen)
-                seen.add(cursor)
-            before = previous
-            for raw in bars:
-                stamp, bar = _bar(raw, symbol, interval)
-                _require(previous is None or stamp <= previous)
-                if stamp == previous:
-                    _require(bar == previous_bar)
-                    duplicates += 1
-                    continue
-                previous, previous_bar = stamp, bar
-                minute = stamp.hour*60 + stamp.minute
-                if not first <= stamp.date() <= last:
-                    outside_dates += 1
-                elif stamp.weekday() >= 5 or not _OPEN <= minute < _CLOSE:
-                    outside_session += 1
-                elif stamp + step > cutoff:
-                    unfinished += 1
-                else:
-                    if len(rows) >= MAX_ROWS:
-                        raise ValueError("수집 한도 100만 행을 초과했습니다. 기간이나 종목 수를 줄이세요.")
-                    rows.append(bar)
-            _require(not cursor or previous != before)
-            finished = not cursor or (previous.date(), previous.hour*60+previous.minute) <= (first, _OPEN)
+            if len(rows)+len(page["rows"]) > MAX_ROWS:
+                raise ValueError("수집 한도 100만 행을 초과했습니다. 기간이나 종목 수를 줄이세요.")
+            rows.extend(page["rows"])
+            duplicates += page["duplicates"]
+            outside_session += page["outside_session"]
+            outside_dates += page["outside_dates"]
+            unfinished += page["unfinished"]
+            finished = page["finished"]
             # The caller still needs to validate and save the combined rows.
             fraction = 1 if finished else pages/max_pages
             progress(max(1, int(90*(index+fraction)/len(symbols))),
                      f"{symbol} · 총 {pages}페이지 · 정규장 확정 봉 {len(rows):,}개")
-            if finished:
-                break
+        limited |= not finished and pages == max_pages
         count = len(rows)-offset
         boundaries.append(dict(symbol=symbol, pages=pages-start_page, rows=count,
                                first=rows[-1]["date"]+" "+rows[-1]["time"] if count else None,

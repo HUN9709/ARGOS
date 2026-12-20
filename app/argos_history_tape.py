@@ -74,7 +74,7 @@ def _values(row):
     return values
 
 
-def _collect(rows, symbols, start, end):
+def _collect(rows, symbols, start, end, *, windows=None):
     """Ignore other valid intervals/symbols, never backfill or silently replace duplicates."""
     panels, valid_dates = {}, {}
     _check(hasattr(rows, "__iter__") and not isinstance(rows, (dict, str, bytes)))
@@ -87,8 +87,9 @@ def _collect(rows, symbols, start, end):
         _check(re.fullmatch("[0-9]{2}:[0-5][0-9]", at)
                and (at == "00:00" if interval == "1d" else "09:00" <= at <= "15:30")
                and (interval != "5m" or int(at[-2:]) % 5 == 0))
+        window = _WINDOW if windows is None else windows.get(day, ())
         if (interval != "1m" or code not in symbols or not start <= day <= end
-                or at not in _WINDOW or valid_dates[day].weekday() >= 5):
+                or at not in window or valid_dates[day].weekday() >= 5):
             continue
         minutes = panels.setdefault(day, {}).setdefault(code, {})
         _check(at not in minutes, "같은 종목과 시각의 1분봉이 중복됐습니다.")
@@ -240,6 +241,12 @@ class Sealed:
     A prefix worker has no final observations and cannot release the holdout.
     The parent owns persistent registration and approval across process restarts.
     """
+    _version = VERSION
+    _execution = EXECUTION
+    _bundle = staticmethod(_bundle)
+    _verify = staticmethod(verify_sessions)
+    _batch = 32
+
     def __init__(self, plan, tape):
         walk.verify(plan)
         self._limit, self._days = plan["final"]["test"]
@@ -251,12 +258,12 @@ class Sealed:
             self._ids = tuple(tape["day_digests"])
             self._dates = tuple(tape["dates"])
             self._symbols = _symbols(tape["symbols"])
-            _check(tape["version"] == VERSION and tape["execution"] == EXECUTION
+            _check(tape["version"] == self._version and tape["execution"] == self._execution
                    and tape["order_enabled"] is False and tape["external_requests"] == 0
                    and len(self._sessions) == len(self._dates) == len(self._ids)
                    and len(self._sessions) in (self._limit, self._days)
                    and all(re.fullmatch("[0-9a-f]{64}", key) for key in self._ids)
-                   and _bundle(self._ids) == tape["digest"]
+                   and self._bundle(self._ids) == tape["digest"]
                    and sorted(set(self._dates)) == list(self._dates)
                    and all(_date(day).weekday() < 5 for day in self._dates), _DAMAGED)
         except (KeyError, TypeError, ValueError) as exc:
@@ -296,15 +303,15 @@ class Sealed:
     def fingerprint(self, span):
         with self._lock:
             lo, hi = self._span(span)
-            return _bundle(self._ids[lo:hi])
+            return self._bundle(self._ids[lo:hi])
 
     def replay_prefix(self):
         with self._lock:
             _check(self._selection is None, _BLOCKED)
             # Check the complete prefix in bounded pieces without duplicating the tape.
-            for lo in range(0, self._limit, 32):
-                hi = min(self._limit, lo+32)
-                verify_sessions(self._copy(lo, hi), _bundle(self._ids[lo:hi]))
+            for lo in range(0, self._limit, self._batch):
+                hi = min(self._limit, lo+self._batch)
+                self._verify(self._copy(lo, hi), self._bundle(self._ids[lo:hi]))
             self._required.clear()
 
     def open_final(self, selection_id):
@@ -317,8 +324,13 @@ class Sealed:
 
 def demo_rows(days=84, seed=46):
     """Generate artificial, unadjusted one-minute input rows, without using a provider."""
+    return _demo_rows(days, seed, VERSION, _TIMES)
+
+
+def _demo_rows(days, seed, version, times):
     _check(type(days) is int and 1 <= days <= walk.MAX_DAYS
-           and type(seed) is int and 0 <= seed <= walk.MAX_SEED)
+           and type(seed) is int and 0 <= seed <= walk.MAX_SEED
+           and days*len(times)*len(DEMO_SYMBOLS) <= MAX_ROWS)
     rows = []
     prices = dict(zip(DEMO_SYMBOLS, (48_000, 82_000, 149_000)))
 
@@ -328,8 +340,8 @@ def demo_rows(days=84, seed=46):
     for index in range(days):
         week, weekday = divmod(index, 5)
         day = (date(2022, 1, 3)+timedelta(days=week*7+weekday)).isoformat()
-        rng = Random(f"{VERSION}/{seed}/{day}")
-        for stamp in _TIMES:
+        rng = Random(f"{version}/{seed}/{day}")
+        for stamp in times:
             gap = 85 if stamp == "09:00" else 4
             common = rng.randint(-24, 24)
             for symbol, price in prices.items():

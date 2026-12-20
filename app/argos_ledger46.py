@@ -1,12 +1,12 @@
 """4.6.2 offline accounts. Reuse recorded intents, never infer a new policy here.
 
-Each order has one five-minute window. The last window of a supplied session
-is the scheduled liquidation window, not necessarily the exchange close.
-A closing snapshot precedes expiry acknowledgement at the next boundary.
+Legacy orders have one five-minute window. A regular historical tape declares
+its decision cadence and expires unused quantities before the next decision.
 """
 from collections import Counter
 from copy import deepcopy
 from datetime import timedelta
+from app import argos_liquidity as liquidity
 
 from app.argos_timing import moment
 
@@ -24,10 +24,11 @@ def _integer(value, minimum=0):
     return type(value) is int and minimum <= value < 2**53
 
 
-def _price(side, reference, qty, costs, multiplier=1):
+def _price(side, reference, qty, costs, multiplier=1, *, range_cost=0):
     """Adverse adjustments are embedded in price. Round per share, floor per fill."""
     buy = side == "buy"
     slip = (reference * costs["slippage_bps"] * multiplier + 9999) // 10000
+    slip += range_cost * multiplier
     impact = (reference * costs["impact_bps"] * multiplier + 9999) // 10000
     if not buy:
         slip = min(slip, reference-1)
@@ -153,7 +154,7 @@ class Account:
         self._journal.append(["apply_action", dict(event=event, at=at)])
         return True
 
-    def execute(self, event):
+    def execute(self, event, *, minute=False):
         """Return True for a fill, False for ineligible evidence, None for insufficient funds."""
         code = event["symbol"]
         identity = (code, event["day"], event["kind"], event["id"])
@@ -166,8 +167,19 @@ class Account:
         if not order:
             return False
         occurred, collected, available = (moment(event[k]) for k in ("occurred", "collected", "available"))
+        expires = moment(order["expires_at"])
+        if minute:
+            _check(event.get("execution") == liquidity.EXECUTION and event.get("observed_tick") is False
+                   and event["kind"] == "tick" and _integer(event.get("range_cost"))
+                   and _integer(event.get("bar_volume"), 1) and _integer(event.get("volume"), 1)
+                   and event["volume"] <= event["bar_volume"] and collected == available
+                   and not available.second and not available.microsecond
+                   and occurred == available-timedelta(milliseconds=1))
+        elif event.get("execution") == liquidity.EXECUTION:
+            return False
         if (event["day"] != order["order_at"][:10]
-                or not moment(order["order_at"]) < occurred <= collected <= available < moment(order["expires_at"])
+                or not moment(order["order_at"]) < occurred <= collected <= available
+                or available > expires or (available == expires and not minute)
                 or available < moment(order.get("last_at", order["order_at"]))):
             return False
         side = order["side"]
@@ -175,16 +187,17 @@ class Account:
         if not evidence:
             return False
         reference, size = evidence
+        extra = event["range_cost"] if minute else 0
         qty = min(size, order["remaining"])
         if side == "buy":
             # Cash earmarked for other instruments cannot fund a price jump.
             funds = self.cash - self.reserved + order["reserve"]
-            price = _price(side, reference, 1, self.costs)["price"]
+            price = _price(side, reference, 1, self.costs, range_cost=extra)["price"]
             # floor(price * qty * (1 + fee)) <= funds, solved exactly in integers.
             qty = min(qty, ((funds+1)*10000-1) // (price*(10000+self.costs["fee_bps"])))
         if not qty:
             return None
-        cost = _price(side, reference, qty, self.costs)
+        cost = _price(side, reference, qty, self.costs, range_cost=extra)
         self.cash += cost["cashflow"]
         held = self.positions.get(code, 0)
         order["remaining"] -= qty
@@ -210,6 +223,10 @@ class Account:
                                   order_at=order["order_at"], expires_at=order["expires_at"],
                                   evidence=event["kind"], evidence_id=event["id"], depth=size,
                                   occurred=event["occurred"], available=event["available"], **cost))
+        if minute:
+            self._journal[-1][1]["minute"] = True
+            self.receipts[-1].update(evidence=liquidity.EXECUTION, bar_volume=event["bar_volume"],
+                                     range_cost=extra, observed_tick=False)
         return True
 
     def snapshot(self):
@@ -239,9 +256,17 @@ class Account:
         return account
 
 
+def _period(frame):
+    if frame.get("execution") != liquidity.EXECUTION:
+        return PERIOD
+    minutes = frame.get("interval_minutes")
+    _check(frame.get("live") is False and type(minutes) is int and minutes in (1,5,15,30))
+    return timedelta(minutes=minutes)
+
+
 def _marks(frame, opening=False):
     at, cutoff = moment(frame["at"]), moment(frame["input_cutoff"])
-    _check(at <= cutoff <= moment(frame["decision_at"]) <= moment(frame["order_at"]) < at+PERIOD)
+    _check(at <= cutoff <= moment(frame["decision_at"]) <= moment(frame["order_at"]) < at+_period(frame))
     prices = {}
     for symbol, view in frame["views"].items():
         if not view["ready"]:
@@ -275,7 +300,13 @@ def _targets(choices, marks):
 
 def _step(account, frame, expires_at, targets, marks, latency_ms, execution, rejected):
     ready = moment(frame["order_at"]) + timedelta(milliseconds=latency_ms)
-    _check(moment(frame["at"])+PERIOD == moment(expires_at))
+    minute = execution == liquidity.EXECUTION
+    _check(moment(frame["at"])+_period(frame) == moment(expires_at)
+           and minute == (frame.get("execution") == liquidity.EXECUTION))
+    if minute and frame.get("auction"):
+        _check(not frame["ticks"] and not account.pending)
+        rejected["auction_blocked"] += len(targets)
+        return
     equity = account.equity(marks)
     for symbol, target in sorted(targets.items()):
         held, reference = account.positions.get(symbol, 0), marks[symbol]
@@ -300,6 +331,7 @@ def _step(account, frame, expires_at, targets, marks, latency_ms, execution, rej
     quote = execution == "quote"
     events = frame.get("quotes" if quote else "ticks", [])
     waiting = set(account.pending)
+    slots = set()
     for event in sorted(events, key=lambda e:(moment(e["available"]), e.get("ingest_seq", -1),
                                               moment(e["occurred"]), e["seq"], e["id"])):
         code = event["symbol"]
@@ -309,13 +341,26 @@ def _step(account, frame, expires_at, targets, marks, latency_ms, execution, rej
             seq = event.get("ingest_seq")
             if not _integer(seq) or seq <= frame["cutoff_seq"]:
                 continue
-        filled = account.execute(event)
+        if minute:
+            # One envelope per minute and instrument, even with different event IDs.
+            slot = (code, moment(event["available"]))
+            if slot in slots:
+                continue
+            slots.add(slot)
+            cfg = frame["liquidity"]
+            _check(event["volume"] == min(cfg["max_slice"], event["bar_volume"]*cfg["participation_bps"]//10000))
+        filled = account.execute(event, minute=minute)
         if filled is not False:
+            if minute and filled and code in account.pending:
+                continue
             # Never skip an expensive first print to select a cheaper later one.
             waiting.remove(code)
             if filled is None:
                 rejected["cash"] += 1
     rejected["unfilled"] += len(waiting)
+    if minute:
+        # Residual orders expire at the boundary, before the next observation.
+        rejected["expired"] += account.expire(expires_at)
 
 
 def _reprice(account, marks, multiplier):
@@ -337,7 +382,8 @@ def _reprice(account, marks, multiplier):
             break
         fill = account.receipts[index]
         side, qty, code = fill["side"], fill["qty"], fill["symbol"]
-        values = _price(side, fill["reference"], qty, account.costs, multiplier)
+        values = _price(side, fill["reference"], qty, account.costs, multiplier,
+                        range_cost=fill.get("range_cost", 0))
         if multiplier == 1:
             _check(all(fill[k] == v for k,v in values.items()))
         shares[code] += qty if side == "buy" else -qty

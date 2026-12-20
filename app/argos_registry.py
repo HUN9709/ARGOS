@@ -37,6 +37,16 @@ def verify_result(data, record, phase, rid, frozen_id=None):
               and all(a["reconciled"] is True and len(a["days"])==split["test"][1]-split["test"][0]
                       and a["profit"] == sum(d["profit"] for d in a["days"])
                       and a["fills"] == sum(d["fills"] for d in a["days"]) for a in segment["accounts"]))
+    if record["plan"].get("execution") == "minute_volume_proxy":
+        counters = ("requested_qty","filled_qty","unfilled_qty","partial_orders")
+        for row in report["rows"]:
+            accounts = [a for part in data["evidence"] for a in part["accounts"]
+                        if (a["seed"],a["strategy"]) == (row["seed"],row["strategy"])]
+            check(all(a["execution"] == "minute_volume_proxy"
+                      and a["diagnostics"]["requested_qty"] == a["diagnostics"]["filled_qty"] + a["diagnostics"]["unfilled_qty"]
+                      and all(type(a["diagnostics"][k]) is int and a["diagnostics"][k] >= 0 for k in counters)
+                      for a in accounts)
+                  and all(row[k] == sum(a["diagnostics"][k] for a in accounts) for k in counters))
     frozen = data["selection"]["frozen"]
     check(frozen["split"]==schedule["final"])
     for segment in [frozen,*data["evidence"]]:

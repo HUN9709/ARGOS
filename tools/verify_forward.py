@@ -83,6 +83,16 @@ def _history_rows(path, market):
 
     rows = parse_csv(_text(path, MAX_CSV_BYTES))
     _check(rows[0]["interval"] == "1m" and snapshot_digest(rows, market["basis"]) == market["snapshot"])
+    if market["execution"] == "minute_volume_proxy":
+        from app import argos_regular_tape as regular
+        # Compact preparation checks the original bars only. No holdout
+        # features, proxies, or rewards are built before policy selection.
+        data = regular.prepare(rows, symbols=market["symbols"], start=market["start"], end=market["end"],
+                               interval_minutes=market["interval_minutes"], calendar=market["calendar"],
+                               execution=market["liquidity"], compact=True)
+        _check(data["dates"] == market["dates"] and data["day_digests"] == market["day_digests"]
+               and data["diagnostics"]["zero_volume_minutes"] == market["zero_minutes"])
+        return rows
     # snapshot_digest has already rejected duplicate keys. Verify coverage without
     # constructing holdout features, prices or execution proxies for the learner.
     counts, empty = Counter(), Counter()

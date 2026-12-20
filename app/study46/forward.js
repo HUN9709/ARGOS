@@ -39,7 +39,9 @@
   const sourceName={kiwoom_mock:'키움 모의',demo:'합성 예제',csv:'CSV'};
   let market=null, datasetToken='';
   const sameMarket=(a,b)=>a?.id===b?.id && a?.start===b?.start && a?.end===b?.end &&
-    a?.symbols.join()===b?.symbols.join() && a?.snapshot===b?.snapshot;
+    a?.symbols.join()===b?.symbols.join() && a?.snapshot===b?.snapshot &&
+    a?.version===b?.version && a?.calendar?.digest===b?.calendar?.digest &&
+    a?.interval_minutes===b?.interval_minutes && a?.day_digests.join()===b?.day_digests.join();
   function form(config,name) {
     for (const k of keys) el(k).value=config[k];
     el('label').value=name;
@@ -81,7 +83,10 @@
     el('synthetic').disabled=busy;
     el('source').textContent=market ? sourceName[market.source]+' · '+market.id.slice(0,8)+' · '+
       market.symbols.join(', ')+' · '+market.dates[0]+' ~ '+market.dates.at(-1)+' · 공통 '+market.dates.length+
-      '일. 오전 55분만 사용하며 판단 1분 뒤 봉의 시가로 최대 1주 체결을 가정합니다.'+
+      (market.liquidity ? '일 · 정규장 '+market.interval_minutes+'분 간격 · 매분 종가 기준 · 참여율 '+
+        num(market.liquidity.participation_bps/100)+'% · 분당 최대 '+market.liquidity.max_slice+
+        '주 · 고저 차이의 '+num(market.liquidity.range_bps/100)+'% 추가 비용 · 달력 '+market.calendar.digest.slice(0,8) :
+        '일. 오전 55분만 사용하며 판단 1분 뒤 봉의 시가로 최대 1주 체결을 가정합니다.')+
       (!datasetToken?' 새 실험을 등록하려면 과거 시세에서 다시 검사하세요.':'') :
       '합성 시세 · 가상 3종목을 09시 15분부터 5분마다 관찰합니다. 자료 시드를 고정하면 같은 시세로 설정을 비교할 수 있습니다.';
     el('fields').disabled=busy;
@@ -122,8 +127,12 @@
     for(const b of el('tabs').children) b.setAttribute('aria-pressed',String(view===b.dataset.fwView));
     if(view==='returns') {
       target.append(node('p','각 평가 구간은 같은 초기 자본에서 시작합니다. 일별 순수익률을 연결하고, 일말 평가액으로 최대 낙폭을 계산했습니다. 비용은 구간별 원화 합계입니다.'));
-      table(target,['전략','시드','체결','순수익률 (%)','최대 낙폭 (%)','평균 노출 (%)','비용 (원)','청산 실패'],
-        report.rows.map(a=>[labels[a.strategy],a.seed,a.fills,num(a.return_pct),num(a.max_drawdown_pct),num(a.avg_invested_pct),num(a.costs),a.liquidation_failures]));
+      const slices=report.rows[0].requested_qty!==undefined;
+      if(slices)target.append(node('p','체결 건수에는 분할 체결이 포함됩니다. 미체결 수량은 주문별 만료 잔량이며, 부분 체결은 일부만 채운 주문 수입니다.'));
+      table(target,['전략','시드','체결 건수','순수익률 (%)','최대 낙폭 (%)','평균 노출 (%)','비용 (원)','청산 실패',
+        ...(slices?['주문 (주)','체결 (주)','미체결 (주)','부분 체결 주문']:[])],
+        report.rows.map(a=>[labels[a.strategy],a.seed,a.fills,num(a.return_pct),num(a.max_drawdown_pct),num(a.avg_invested_pct),num(a.costs),a.liquidation_failures,
+          ...(slices?[a.requested_qty,a.filled_qty,a.unfilled_qty,a.partial_orders].map(num):[])]));
     } else if (view==='diagnosis') {
       target.append(node('h3','현재 실행 · 매매 Q'));
       table(target,['회차','시드','체결','판단과 체결 근거'],report.folds.flatMap(f=>f.trade.map(t=>[f.number,t.seed,t.fills,long(t.reason)])));
@@ -162,6 +171,11 @@
         const qty=x=>Object.values(x.positions).reduce((a,b)=>a+b,0);
         return [t.at.slice(0,16).replace('T',' '),num(t.before.available),t.fills.length,qty(t.before)+' → '+qty(t.after),num(t.before.equity)+' → '+num(t.after.equity),num(t.reward_bps)];
       }));
+      if(report.rows[0].requested_qty!==undefined){
+        const fills=report.trace.flatMap(t=>t.fills);
+        if(fills.length)table(target,['분봉 마감','종목','방향','거래량','한도','체결','직후 잔량','종가','체결가','슬리피지 (원)','충격 (원)'],
+          fills.map(f=>[f.available.slice(11,16),f.symbol,f.side==='buy'?'매수':'매도',...[f.bar_volume,f.depth,f.qty,f.remaining,f.reference,f.price,f.slippage,f.impact].map(num)]));
+      }
     }
   }
   function results() {
@@ -176,7 +190,8 @@
         ['비교 가능한 위험 실험',r.matched+' / '+r.comparisons],['무거래 시드',r.metrics.zero_trade_seeds.join(', ')||'없음']]) {
       const c=node('div',k);c.append(node('b',v));el('metrics').append(c);
     }
-    el('reason').textContent=(r.dataset?sourceName[r.dataset]+' · '+r.data_id.slice(0,8)+' · 분봉 시가 가정 · ':'합성 연구 전용 · ')+r.metrics.reason+' 매매 Q와 규칙의 일별 차이를 같은 시드끼리 계산합니다. 구간별 자산은 독립적이며 운영 승격은 없습니다.'+
+    el('reason').textContent=(r.dataset?sourceName[r.dataset]+' · '+r.data_id.slice(0,8)+
+      (r.rows[0].requested_qty!==undefined?' · 분봉 종가와 거래량 기준 분할 체결 가정 · ':' · 분봉 시가 가정 · '):'합성 연구 전용 · ')+r.metrics.reason+' 매매 Q와 규칙의 일별 차이를 같은 시드끼리 계산합니다. 구간별 자산은 독립적이며 운영 승격은 없습니다.'+
       (r.metrics.ci95_bps ? ' 95% 구간 '+r.metrics.ci95_bps.map(bp).join(' ~ ')+' · 보정 p값 '+num(r.metrics.p_holm):'');
     detail();
   }

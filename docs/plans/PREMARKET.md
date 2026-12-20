@@ -1,8 +1,10 @@
 # 장 전 개발과 장중 확인 순서
 
-**2026년 12월 20일 저녁 기준**　[개발 계획](DEVELOPMENT_PLAN.md) · [4.6 결과와 한계](../verification/PHASE46_OFFLINE.md) · [장중 인수 기준](PHASE5_PROTOCOL.md#523-장중-검증)
+**2026년 12월 21일 장 전 기준**　[개발 계획](DEVELOPMENT_PLAN.md) · [4.6 결과와 한계](../verification/PHASE46_OFFLINE.md) · [장중 인수 기준](PHASE5_PROTOCOL.md#523-장중-검증)
 
 ## 장이 닫힌 동안
+
+[H~K 로컬 통합 검증](../verification/PHASE46_HK.md)을 마쳤다. 실제 모의 서버 대량 조회는 장중 구독과 동시에 시작하지 않는다. 5.2.3·5.3에서 사용자 선택으로 장중 수신과 재시작 대조를 먼저 확인한다. 이어서 별도 동의한 기간에 대량 조회와 종가 처리 결과를 확인한다.
 
 [추가 검증 A~F](../verification/PHASE46_FORWARD.md)로 기존 6일 실험에 장기 합성 시세·계좌 재추론·위험 비교·모델별 이력과 봉인 평가를 추가했다. [과거 시세 G](../verification/PHASE46_HISTORY.md)의 모의 서버 분봉 조회는 5.2.3의 장중 구독·재시작 시험과 따로 집계한다. 아래 기록은 처음 완료한 6일 기준 실험이다.
 

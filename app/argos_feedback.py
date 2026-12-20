@@ -1,6 +1,6 @@
 """Closed-loop offline evaluation of frozen Studio policies on independent ledgers.
 
-The execution window closes at the next 5-minute boundary. An unresolved
+The execution window closes at the next decision boundary. An unresolved
 reservation is observable after a transition, then expires before re-inference.
 No external orders, model training or live account handles are used here.
 """
@@ -216,6 +216,13 @@ def _transition(account, frame, following, marks, before, targets, execution, la
     penalty = 100*max(0, after["drawdown_pct"]-before["drawdown_pct"])
     orders = [account.orders[oid].copy() for code in sorted(targets)
               if (oid := frame["at"]+"/"+code) in account.orders]
+    if execution == ledger.liquidity.EXECUTION:
+        requested = sum(o["qty"] for o in orders)
+        residual = sum(o["remaining"] for o in orders)
+        filled = sum(f["qty"] for f in fills)
+        _check(requested == filled+residual and not account.pending)
+        counts.update(requested_qty=requested, filled_qty=filled, unfilled_qty=residual,
+                      partial_orders=sum(0 < o["remaining"] < o["qty"] for o in orders))
     return dict(next_at=following["at"], next_marks=next_marks, after=after, orders=orders,
                 fills=fills, rejected=dict(rejected), rewards={s:gains[s] for s in sorted(frame["views"])},
                 reward_krw=profit, reward_bps=bps, risk_reward_bps=bps-penalty)
@@ -254,6 +261,10 @@ def evaluate(days, strategy, seed, bundle, *, policy="carry", fee_bps=10, tax_bp
         day_costs = totals.copy()
         for i, (frame, following) in enumerate(zip(day, day[1:])):
             mode = "quote" if "quotes" in frame else "first_tick"
+            if frame.get("execution") == ledger.liquidity.EXECUTION:
+                mode = ledger.liquidity.EXECUTION
+                _check(following.get("execution") == mode and "quotes" not in frame
+                       and frame["interval_minutes"] == following["interval_minutes"])
             _check(execution in (None, mode) and following["at"][:10] == date)
             execution = mode
             expired = list(account.pending.values())
@@ -267,8 +278,12 @@ def evaluate(days, strategy, seed, bundle, *, policy="carry", fee_bps=10, tax_bp
                 gap = opening-prior
             before = _snapshot(account, marks, peak)
             closing = policy == "liquidate" and i == len(day)-2
-            choices, targets = _choices(frame, before, marks, actor, risk, seed, i == 0, closing,
-                                        counts, proposals, proposal_scale_bps, fee_bps)
+            if mode == ledger.liquidity.EXECUTION and frame.get("auction"):
+                choices, targets = [], {}
+                counts["valuation_only"] += 1
+            else:
+                choices, targets = _choices(frame, before, marks, actor, risk, seed, i == 0, closing,
+                                            counts, proposals, proposal_scale_bps, fee_bps)
             result = _transition(account, frame, following, marks, before, targets, execution,
                                  latency_ms, counts, totals)
             after = result["after"]

@@ -37,10 +37,22 @@ def plan(cfg,market=None):
                 execution="independent_accounts", primary="paired trade_q minus rule, daily median bp",
                 calibration="nearest validation exposure to risk_q", promoted=False)
     if market is not None:
-        from app.argos_history import check_market, tape
+        from app.argos_history import check_market, engine, regular
         check_market(market)
+        tape = engine(market)
         check(len(market["dates"])==cfg["days"] and cfg["seed"]==DEFAULT["seed"],
               "공통 거래일 수와 자료 설정을 확인하세요.")
+        if tape is regular:
+            # Limit peak in-memory frames and exported proposal evidence. The
+            # full CSV stays on disk outside the selected research period.
+            symbols = len(market["symbols"])
+            slots = 1 + 375//market["interval_minutes"]
+            peak = max(s["validation"][1]-s["train"][0] for s in splits)
+            test = sum(s["test"][1]-s["test"][0] for s in splits)
+            largest = max(peak, cfg["holdout_days"], cfg["test_days"])*symbols
+            check(largest*slots <= 60000 and largest*390 <= 300000
+                  and test*symbols*slots <= 50000 and workload*symbols*slots <= 2_000_000,
+                  "정규장 실험이 너무 큽니다. 종목·기간·학습 횟수를 줄이거나 판단 간격을 늘리세요.")
         design.update(dataset="history",market=market,data_version=tape.VERSION,
                       execution=tape.EXECUTION,assumptions=list(tape.ASSUMPTIONS))
     return design
@@ -54,15 +66,22 @@ def _fit(book, split, cfg, progress):
     from app import argos_diagnostics46 as diag, argos_walk as walk
     if not isinstance(book,walk.Sealed):
         from app import argos_history_tape as walk
+        from app import argos_regular_tape as regular
+        if isinstance(book,regular.Sealed):
+            walk = regular
     train, valid = book.read(split["train"]), book.read(split["validation"])
     walk.verify_sessions(train,book.fingerprint(split["train"]))
     walk.verify_sessions(valid,book.fingerprint(split["validation"]))
     check(_dates(train)[1] < _dates(valid)[0])
     settings = {key:cfg[key] for key in EXECUTION}
+    training = {k:cfg[k] for k in EXECUTION[1:4]}
+    if train[0][0].get("execution") == "minute_volume_proxy":
+        from app.argos_liquidity import training_step
+        training["settle"] = training_step(train,cfg)
     versions = {}
     for i,seed in enumerate(SEEDS):
         progress(i, f"시드 {seed} 학습과 검증 구간 비중 선택")
-        bundle = learning.train(train, seed, epochs=cfg["epochs"], **{k:cfg[k] for k in EXECUTION[1:4]})
+        bundle = learning.train(train, seed, epochs=cfg["epochs"], **training)
         before = _digest(bundle)
         calibration = diag.calibrate(valid, seed, bundle, **settings)
         check(before == _digest(bundle))
@@ -76,6 +95,8 @@ def _evaluate(frozen, days, cfg, progress):
     check(frozen["validation_dates"][-1] < _dates(days)[0])
     if days[0][0].get("execution")=="minute_open_proxy":
         from app import argos_history_tape as walk
+    elif days[0][0].get("execution")=="minute_volume_proxy":
+        from app import argos_regular_tape as walk
     walk.verify_sessions(days)
     execution = {key:cfg[key] for key in EXECUTION}
     accounts, comparisons = [], []
@@ -124,6 +145,11 @@ def _combine(parts, cfg):
         for strategy in STRATEGIES:
             group = [next(a for a in p["accounts"] if a["seed"] == seed and a["strategy"] == strategy)
                      for p in parts]
+            quantities = {}
+            if group[0]["execution"] == "minute_volume_proxy":
+                quantities = {k:sum(a["diagnostics"][k] for a in group)
+                              for k in ("requested_qty","filled_qty","unfilled_qty","partial_orders")}
+                check(quantities["requested_qty"] == quantities["filled_qty"] + quantities["unfilled_qty"])
             days = [d for a in group for d in a["days"]]
             dates = [d["day"] for d in days]
             check(dates == sorted(set(dates)))
@@ -133,7 +159,7 @@ def _combine(parts, cfg):
                 level *= 1 + day["return_pct"]/100
                 high = max(high, level)
                 drawdown = max(drawdown, 100*(1-level/high))
-            result.append(dict(period="test", strategy=strategy, seed=seed, days=days,
+            result.append(dict(period="test", strategy=strategy, seed=seed, days=days, **quantities,
                                fills=sum(a["fills"] for a in group), return_pct=100*(level-1),
                                avg_invested_pct=sum(a["avg_invested_pct"]*len(a["days"]) for a in group)/len(days),
                                costs=sum(a[k] for a in group for k in ("fee","tax","slippage","impact")),

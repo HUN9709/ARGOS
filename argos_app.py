@@ -237,7 +237,7 @@ class Handler(BaseHTTPRequestHandler):
                 if route=="/history/export":
                     return self.reply(200, worker.export(match[1]).encode("utf-8-sig"), "text/csv")
                 return self.reply(200, worker.export(match[1]))
-            if post and route=="/history" and body.get("action")=="kiwoom" and not self.authorized("feed","collect"):
+            if post and route=="/history" and body.get("action") in ("kiwoom","bulk") and not self.authorized("feed","collect"):
                 return self.reply(403, {})
             result = worker.command(body) if post else worker.state()
             if result.get("order_enabled") is not False:

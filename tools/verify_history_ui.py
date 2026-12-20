@@ -26,7 +26,7 @@ def enter(page):
 
     def local_only(route):
         req = route.request
-        if req.method == "POST" and req.post_data_json.get("action") not in ("demo", "prepare", "csv"):
+        if req.method == "POST" and req.post_data_json.get("action") not in ("demo", "demo_full", "prepare", "csv"):
             return route.abort()
         route.continue_()
 

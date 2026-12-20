@@ -370,45 +370,51 @@ class Store:
                and (not replace or parent is not None), _MIX)
         now = _now()
         incoming, interval = _prepare(rows, now)
-        with self._open(write=True) as (db, catalog, previous):
-            if parent is not None:
-                _check(parent in catalog)
-                base = catalog[parent]
-                _check((base["source"],base["basis"],base["interval"]) == (source,basis,interval), _MIX)
-            old = _snapshot(db, catalog, parent) if parent else iter(())
-            changes, stats = [], dict(duplicates=0, changed=0, added=0)
-            quality = _measure(_combine(old, incoming, replace, changes, stats), interval, basis)
-            if not changes:
-                return dict(base, **stats, unchanged=True)
-            # Retrying the same batch against the original parent must not
-            # manufacture another identical branch. Check its chunks before reuse.
-            for item in catalog.values():
-                if (item["source"] == source and item["parent"] == parent
-                        and item["digest"] == quality["digest"]):
-                    for _ in _snapshot(db, catalog, item["id"]):
-                        pass
-                    return dict(item, added=0, changed=0, duplicates=len(incoming), unchanged=True)
-            dataset_id = uuid4().hex
-            delta = sha256()
-            for change in changes:
-                delta.update(change)
-            info = dict(version=VERSION, id=dataset_id, parent=parent, source=source, basis=basis,
-                        interval=interval, created=now.isoformat(), delta_digest=delta.hexdigest(),
-                        unchanged=False, **quality, **stats)
-            if coverage is not None:
-                # Retain only the bounded query envelope, never transport headers or raw replies.
-                _check(source=="kiwoom_mock" and set(coverage)=={"start","end","symbols","pages","complete","missing"})
-                _check(all(type(coverage[k]) is str and date.fromisoformat(coverage[k]).isoformat()==coverage[k]
-                           for k in ("start","end")) and coverage["start"]<=coverage["end"])
-                _check(type(coverage["symbols"]) is list and 1<=len(coverage["symbols"])<=20
-                       and all(_symbol(code) for code in coverage["symbols"]))
-                _check(type(coverage["complete"]) is bool and type(coverage["pages"]) is int
-                       and 1<=coverage["pages"]<=1000 and type(coverage["missing"]) is int and coverage["missing"]>=0)
-                info["coverage"] = coverage
-            body, seq = _encode(info), len(catalog)+1
-            db.execute("INSERT INTO history_datasets VALUES(?,?,?,?)",
-                       (seq, dataset_id, body, self._checksum(previous, seq, dataset_id, body)))
-            for part, offset in enumerate(range(0, len(changes), _BATCH)):
-                chunk = zlib.compress(b"".join(changes[offset:offset+_BATCH]), 3)
-                db.execute("INSERT INTO history_chunks VALUES(?,?,?)", (dataset_id, part, chunk))
-            return info
+        with self._open(write=True) as transaction:
+            return self._publish(transaction, incoming, interval, now, source, basis, parent, replace, coverage)
+
+    def _publish(self, transaction, incoming, interval, now, source, basis, parent, replace, coverage, *, bulk=False):
+        """Publish sorted, validated packed rows inside a caller's atomic write."""
+        db, catalog, previous = transaction
+        if parent is not None:
+            _check(parent in catalog)
+            base = catalog[parent]
+            _check((base["source"],base["basis"],base["interval"]) == (source,basis,interval), _MIX)
+        old = _snapshot(db, catalog, parent) if parent else iter(())
+        changes, stats = [], dict(duplicates=0, changed=0, added=0)
+        quality = _measure(_combine(old, incoming, replace, changes, stats), interval, basis)
+        if not changes:
+            return dict(base, **stats, unchanged=True)
+        # Retrying the same batch against the original parent must not
+        # manufacture another identical branch. Check its chunks before reuse.
+        for item in catalog.values():
+            if (item["source"] == source and item["parent"] == parent
+                    and item["digest"] == quality["digest"]):
+                for _ in _snapshot(db, catalog, item["id"]):
+                    pass
+                return dict(item, added=0, changed=0, duplicates=sum(stats.values()), unchanged=True)
+        dataset_id = uuid4().hex
+        delta = sha256()
+        for change in changes:
+            delta.update(change)
+        info = dict(version=VERSION, id=dataset_id, parent=parent, source=source, basis=basis,
+                    interval=interval, created=now.isoformat(), delta_digest=delta.hexdigest(),
+                    unchanged=False, **quality, **stats)
+        if coverage is not None:
+            # Retain only the bounded query envelope, never transport headers or raw replies.
+            _check(source=="kiwoom_mock" and set(coverage)=={"start","end","symbols","pages","complete","missing"})
+            _check(all(type(coverage[k]) is str and date.fromisoformat(coverage[k]).isoformat()==coverage[k]
+                       for k in ("start","end")) and coverage["start"]<=coverage["end"])
+            _check(type(coverage["symbols"]) is list and 1<=len(coverage["symbols"])<=20
+                   and all(_symbol(code) for code in coverage["symbols"]))
+            _check(type(coverage["complete"]) is bool and type(coverage["pages"]) is int
+                   and 1<=coverage["pages"] and (bulk or coverage["pages"]<=1000)
+                   and type(coverage["missing"]) is int and coverage["missing"]>=0)
+            info["coverage"] = coverage
+        body, seq = _encode(info), len(catalog)+1
+        db.execute("INSERT INTO history_datasets VALUES(?,?,?,?)",
+                   (seq, dataset_id, body, self._checksum(previous, seq, dataset_id, body)))
+        for part, offset in enumerate(range(0, len(changes), _BATCH)):
+            chunk = zlib.compress(b"".join(changes[offset:offset+_BATCH]), 3)
+            db.execute("INSERT INTO history_chunks VALUES(?,?,?)", (dataset_id, part, chunk))
+        return info
