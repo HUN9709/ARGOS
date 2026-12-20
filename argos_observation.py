@@ -14,7 +14,9 @@ from argos_workers import Job
 
 LOCK = "관찰 전용 · 외부 주문·정정·취소 차단"
 FAILURE = "관찰 원본·버전·저장소를 대조할 수 없습니다. 신규 송신은 잠겨 있습니다."
-_COMMANDS = dict(demo={"scenario"}, inspect={"run_id"}, verify={"run_id"}, stop=set(), rehearse={"scenario"})
+_PRACTICE = {"rehearse", "kiwoom_fixture"}
+_COMMANDS = dict(demo={"scenario"}, inspect={"run_id"}, verify={"run_id"}, stop=set(),
+                 rehearse={"scenario"}, kiwoom_fixture={"scenario"})
 
 
 def frozen(account):
@@ -118,7 +120,7 @@ class Observation:
     def _start(self, action, account, body):
         if self.closed or self.active != "idle":
             raise ValueError("기존 관찰을 마친 뒤 다시 시도하세요.")
-        account = _fixture() if action == "rehearse" else frozen(account)
+        account = _fixture() if action in _PRACTICE else frozen(account)
         self.active, self.error = action, ""
         self.stop_event = threading.Event()
         self.inbox = deque()
@@ -222,7 +224,7 @@ class Observation:
                     return
                 yield feed, mark, None
             return
-        if action in ("demo", "rehearse"):
+        if action == "demo" or action in _PRACTICE:
             yield self._demo(action, body), time.monotonic(), None
             return
         rid = body["run_id"]
@@ -282,9 +284,14 @@ class Observation:
                 raise ValueError(FAILURE)
             # A replay only compares observations. No broker simulator is called a second time.
             rehearsal = original["rehearsal"]
-        elif action == "rehearse":
-            rehearsal = self._compute("rehearsal", evaluation=evaluation, scenario=body["scenario"],
+        elif action in _PRACTICE:
+            kind = "kiwoom_fixture" if action == "kiwoom_fixture" else "rehearsal"
+            rehearsal = self._compute(kind, evaluation=evaluation, scenario=body["scenario"],
                                       used=self.journal.used())
+            if (rehearsal["external_requests"] or rehearsal["locked"] is not True
+                    or rehearsal["environment"] != "local"
+                    or (kind == "kiwoom_fixture" and rehearsal["transport"] != "loopback")):
+                raise ValueError(FAILURE)
         report = dict(run_id=feed["run_id"], started=feed["started"], source=feed["source"],
                       complete=feed["complete"], verified=bool(old), evaluation=evaluation,
                       rehearsal=rehearsal, assessment=assessment, last_seq=feed["last_seq"],
@@ -315,7 +322,7 @@ class Observation:
 
     def _run(self, action, account, body):
         error = ""
-        context = dict(rehearsal=action == "rehearse", external=body.get("external", False),
+        context = dict(rehearsal=action in _PRACTICE, external=body.get("external", False),
                        completed=None, before_stop=False, valid_before_stop=False)
         try:
             for feed, stamp, old in self._work(action, body):

@@ -59,10 +59,16 @@ def _compute(kind, payload, emit):
         evaluation = strategy.evaluate(report, payload["account"])
         return dict(evaluation=evaluation, assessment=strategy.assess(report),
                     completed=report.get("completed_at"))
-    if kind == "rehearsal":
+    if kind in ("rehearsal", "kiwoom_fixture"):
         from argos_modules import load
-        return load("trading.rehearsal").simulate(payload["evaluation"], payload["scenario"],
-                                                  used=set(payload["used"]))
+        module = "trading.kiwoom_orders" if kind == "kiwoom_fixture" else "trading.rehearsal"
+        return load(module).simulate(payload["evaluation"], payload["scenario"], used=set(payload["used"]))
+    if kind == "training_data":
+        from argos_scope import AppScope
+        from argos_training_data import dataset
+        from pathlib import Path
+        scope = AppScope(**dict(payload["scope"], db=Path(payload["scope"]["db"])))
+        return dataset(scope, payload["ledger_id"], payload["run_id"])
     raise ValueError("Unknown worker")
 
 

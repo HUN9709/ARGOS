@@ -15,7 +15,7 @@ ENTRIES = {
         "investment.baseline", "trading.ledger", "trading.portfolio", "trading.execution", "trading.broker",
         "investment.selection", "data.sources", "ai.providers",
         "data.lab_data", "data.kiwoom", "data.quote_tape", "ai.learning", "trading.performance",
-        "investment.observation", "trading.rehearsal", "controller.research_work", "ai.memory",
+        "investment.observation", "trading.rehearsal", "trading.kiwoom_orders", "controller.research_work", "ai.memory",
     )
 }
 

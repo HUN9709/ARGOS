@@ -12,7 +12,7 @@ from argos_feed_archive import Archive, last_trade, result, tape
 from argos_modules import load
 from argos_observe_store import Journal
 from argos_scope import open_scope, policy
-from tools.verify_intraday import verify
+from tools.verify_intraday import existing_profile, verify
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -75,6 +75,26 @@ class IntradayVerificationTests(unittest.TestCase):
         return {p.name: (p.stat().st_mtime_ns, p.read_bytes())
                 for p in self.base.parent.rglob("*") if p.is_file()}
 
+    @staticmethod
+    def reviewed_stream(entry):
+        # Model the journal fields after a restart. All events are still local test fixtures.
+        entry["context"].update(external=True, before_stop=True, valid_before_stop=True)
+        entry["report"].update(observed_before_stop=True, observation_passed=True)
+        entry["report"]["assessment"].update(live=True, passed=True)
+
+    def test_existing_profile_reads_only_the_selected_ledger_and_rejects_other_databases(self):
+        aliases = dict(owner="team", account="temp")
+        self.capture(profile=aliases)
+        before = self.files()
+        self.assertEqual(existing_profile(self.base, **aliases), (self.scope, self.ledger_id))
+        with self.assertRaises(sqlite3.DatabaseError):
+            existing_profile(self.base)
+        self.assertEqual(self.files(), before)
+        with closing(sqlite3.connect(self.scope.db)) as db:
+            db.execute("PRAGMA application_id = 0")
+        with self.assertRaises(ValueError):
+            existing_profile(self.base, **aliases)
+
     def test_cli_named_profile_no_mutation_and_no_account_projection(self):
         profile = dict(owner="team", account="temp")
         self.capture(profile=profile, app_verified=True)
@@ -104,6 +124,37 @@ class IntradayVerificationTests(unittest.TestCase):
         self.assertEqual((report["valid"], report["pairs"], report["latency"]["count"]), (4, 4, 6))
         self.assertFalse(report["live"] or report["restart_verified"] or report["phase53_passed"])
         self.assertTrue(report["remaining"])
+
+    def test_reviewed_pair_and_timing_still_require_explicit_valid_before_stop(self):
+        for index, flag in enumerate((None, False, 1, "true")):
+            with self.subTest(flag=flag):
+                self.base = self.base.with_name(f"case-{index}.sqlite3")
+
+                def change(entry):
+                    self.reviewed_stream(entry)
+                    if flag is None:
+                        del entry["context"]["valid_before_stop"]
+                    else:
+                        entry["context"]["valid_before_stop"] = flag
+
+                self.capture(source="stream", timed=True, app_verified=True, change=change)
+                report = verify(self.base, RID)
+                self.assertTrue(report["phase523_passed"] and report["observed_before_stop"])
+                self.assertFalse(report["valid_before_stop"] or report["phase53_passed"])
+                self.assertIn("수집 중지 전 유효 판단 완료 미확인", report["remaining"])
+
+    def test_valid_before_stop_does_not_replace_measured_completion(self):
+        self.capture(source="stream", app_verified=True, change=self.reviewed_stream)
+        report = verify(self.base, RID)
+        self.assertTrue(report["phase523_passed"] and report["valid_before_stop"])
+        self.assertFalse(report["phase53_passed"])
+        self.assertEqual(report["latency"]["count"], 0)
+
+    def test_consistent_review_and_measured_pre_stop_decision_meet_both_checks(self):
+        self.capture(source="stream", timed=True, app_verified=True, change=self.reviewed_stream)
+        report = verify(self.base, RID)
+        self.assertTrue(report["valid_before_stop"] and report["phase523_passed"] and report["phase53_passed"])
+        self.assertEqual(report["decision_differences"], 0)
 
     def test_gap_never_uses_late_chart_revisions(self):
         self.capture("gap")

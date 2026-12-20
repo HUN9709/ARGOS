@@ -63,11 +63,63 @@ class OperationTests(unittest.TestCase):
         return state["report"]
 
     def run_once(self, action="demo", **extras):
-        if action in ("demo", "rehearse"):
+        if action in ("demo", "rehearse", "kiwoom_fixture"):
             extras.setdefault("scenario", "normal")
         state = self.http(dict(action=action, revision=self.http()["revision"], **extras), expected=202)
         self.assertTrue(state["busy"])
         return self.wait()
+
+    def test_operations_and_training_stay_in_local_profile(self):
+        self.http(path="/operations", expected=403, **{"X-Argos-Session": ""})
+        self.http(path="/training", expected=403, **{"X-Argos-Session": ""})
+        self.http(dict(run_id="a"*32), "/training", expected=403, Origin="https://example.invalid")
+        self.http(dict(run_id="a"*32, path="b"), "/training", expected=400)
+        self.http(dict(run_id="../"), "/training", expected=409)
+        health = self.http(path="/operations")
+        self.assertFalse(health["backup"]["enabled"] or health["watch"]["enabled"])
+        self.assertNotIn(str(self.path), json.dumps(health))
+        self.assertNotIn(self.app.app.account["account_id"], json.dumps(health))
+        self.http(path="/training/download?run_id="+"a"*32, expected=404)
+        report = self.run_once()
+        result = self.export(report["run_id"])
+        self.assertEqual((result["summary"]["rows"], result["summary"]["trainable"]), (6,0))
+        self.assertEqual(result["external_requests"], 0)
+        self.assertNotIn(self.app.app.account["account_id"], json.dumps(result))
+        self.http(path="/training/download?run_id="+"b"*32, expected=404)
+
+    def export(self, rid):
+        self.http(dict(run_id=rid), "/training", expected=202)
+        self.app.export.thread.join(30)
+        summary = self.http(path="/training?run_id="+rid)
+        self.assertFalse(summary["error"] or summary["busy"], summary)
+        export = self.http(path="/training/download?run_id="+rid)
+        self.assertEqual(summary["summary"], export["summary"])
+        return export
+
+    def test_kiwoom_fixture_only_fresh_synthetic_decisions_and_replay(self):
+        statement = self.app.app.ledger.statement()
+        self.http(dict(action="kiwoom_fixture", revision=0, scenario="normal", run_id="a"*32), expected=409)
+        self.http(dict(action="kiwoom_fixture", revision=0, scenario="live"), expected=409)
+        issued = set()
+        for scenario in ("normal", "reject", "unknown", "blocked"):
+            result = self.run_once("kiwoom_fixture", scenario=scenario)
+            exercise = result["rehearsal"]
+            self.assertEqual(exercise["transport"], "loopback")
+            self.assertTrue(exercise["locked"] and exercise["environment"] == "local")
+            self.assertEqual(exercise["external_requests"], 0)
+            self.assertFalse(result["assessment"]["live"] or result["order_enabled"])
+            if exercise["decision_id"]:
+                self.assertNotIn(exercise["decision_id"], issued)
+                issued.add(exercise["decision_id"])
+            check = self.run_once("verify", run_id=result["run_id"])
+            self.assertEqual(check["rehearsal"], exercise)
+            self.assertEqual(len(self.obs.journal.used()), len(issued))
+            export = self.export(result["run_id"])
+            self.assertEqual(export["summary"]["local_fills"], len(exercise["fill_ids"]))
+            self.assertEqual(export["summary"]["trainable"], 0)
+            self.assertIsNone(export["broker_orders"])
+        self.assertEqual(statement, self.app.app.ledger.statement())
+        self.assertFalse(self.app.gateway.enabled or self.app.feed.connected)
 
     def test_snapshot_and_replay_cannot_move_cash_or_issue_an_order(self):
         paper = self.app.app.ledger.statement()

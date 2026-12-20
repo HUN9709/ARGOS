@@ -30,6 +30,8 @@ from argos_feed import Feed
 from argos_memory import Memory
 from argos_observation import Observation
 from argos_workers import cancel_computation
+import argos_watchdog as watchdog
+from argos_export import Export
 
 
 BASE = directory("interface")
@@ -73,6 +75,14 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Host") != self.server.host:
             return self.reply(403, {})
         route, _, query = self.path.partition("?")
+        if self.path == "/operations":
+            if not self.authorized("paper", "read"):
+                return self.reply(403, {})
+            from argos_backup import status
+            return self.reply(200, dict(watch=self.server.guard.state(),
+                                        backup=status(self.server.scope, enabled=self.server.auto_backup)))
+        if route in ("/training", "/training/download"):
+            return self.training()
         if route in ("/memory", "/observation"):
             return self.local_tool(route[1:])
         if route == "/feed":
@@ -123,6 +133,8 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200, content, TYPES[file.suffix])
 
     def do_POST(self):
+        if self.path == "/training":
+            return self.training()
         if self.path in ("/memory", "/observation"):
             return self.local_tool(self.path[1:])
         if self.path == "/feed":
@@ -159,6 +171,38 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError as exc:
             return self.reply(409, dict(error=str(exc), state=app.state()))
         self.reply(200, result)
+
+    def training(self):
+        post = self.command == "POST"
+        if (not self.authorized("research", "experiment")
+                or post and (self.headers.get("Origin") != self.server.url
+                             or self.headers.get("Content-Type") != "application/json")):
+            return self.reply(403, {})
+        export = self.server.export
+        self.server.last = time.monotonic()
+        if post:
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= 128:
+                    raise ValueError
+                body = json.loads(self.rfile.read(size), object_pairs_hook=unique_fields)
+                if type(body) is not dict or set(body) != {"run_id"}:
+                    raise ValueError
+                rid = body["run_id"]
+            except (ValueError, RecursionError):
+                return self.reply(400, {})
+            try:
+                export.start(rid)
+                return self.reply(202, export.state(rid))
+            except ValueError:
+                return self.reply(409, dict(error="디스크 프로필과 진행 중인 작업을 확인하세요."))
+        query = re.fullmatch(r"/training(/download)?\?run_id=([a-f0-9]{32})", self.path)
+        if not query:
+            return self.reply(400, {})
+        try:
+            return self.reply(200, export.state(query[2], download=bool(query[1])))
+        except ValueError:
+            return self.reply(404, {})
 
     def local_tool(self, purpose):
         post = self.command == "POST"
@@ -376,7 +420,8 @@ class LocalApp(HTTPServer):
     """One request at a time. Keep the SQLite owner on the same thread."""
     allow_reuse_address = False
 
-    def __init__(self, port, db=":memory:", *, owner="local", account="default"):
+    def __init__(self, port, db=":memory:", *, owner="local", account="default",
+                 channel=None, restart=0, auto_backup=False):
         super().__init__(("127.0.0.1", port), Handler)
         self.host = "127.0.0.1:" + str(self.server_port)
         self.url = "http://" + self.host
@@ -389,6 +434,12 @@ class LocalApp(HTTPServer):
             self.scope = open_scope(db, owner=owner, account=account)
             self.db = self.scope.db
             self.app = Session(self.db)
+            self.auto_backup = auto_backup
+            self.guard = watchdog.Guard(channel, self.db, restart)
+            if channel is not None:
+                self.app.interrupt = self.guard
+                channel.send(("profile", str(self.db), self.scope.scope_id))
+            self.export = Export(self.scope, self.app.account["account_id"])
             self.gateway = Gateway(self.scope, self.app.account["account_id"], self.app.interrupt)
             self.feed = Feed(self.scope, self.app.account["account_id"])
             self.comparisons = Comparisons(self.db)
@@ -407,6 +458,8 @@ class LocalApp(HTTPServer):
         return dict(self.app.account, fee_bps=self.app.fee_bps, tax_bps=self.app.tax_bps, locked=self.app.locked)
 
     def server_close(self):
+        if hasattr(self, "export"):
+            self.export.close()
         if hasattr(self, "observation"):
             self.observation.close()
         if hasattr(self, "memory"):
@@ -466,6 +519,7 @@ class LocalApp(HTTPServer):
         return True
 
     def run(self, browser, *, tray=False):
+        channel = self.guard.channel
         try:
             if tray and not self._start_tray():
                 browser = True  # A tray-only start must never leave the user locked out.
@@ -474,6 +528,18 @@ class LocalApp(HTTPServer):
             if sys.stdout:
                 print(self.url, flush=True)
             while not self.app.exiting and (self.tray or time.monotonic() - self.last < 120):
+                issue = "storage" if self.feed.error or self.observation.error else (
+                    "offline" if self.feed.active == "stream" and self.feed.live["paused_reason"] else None)
+                if not self.guard.pulse(issue):
+                    self.app.interrupt.set()
+                    self.app.stop("독립 감시 중단 · 거래 꺼짐")
+                    self.pause_gateway()
+                    if channel:
+                        try:
+                            channel.send(("lost",))
+                        except OSError:
+                            pass
+                    return
                 self._process_tray()
                 if self.app.exiting:
                     break
@@ -491,7 +557,10 @@ class LocalApp(HTTPServer):
                 if self.tray:
                     self.tray.set_status(self.app.modes.can_trade("paper") or self.gateway.enabled)
                 self.handle_request()
+            if channel:
+                channel.send(("closing",))
         finally:
+            self.export.close()
             self.observation.stop()
             cancel_computation(self.lab.thread)
             cancel_computation(self.diagnostics.thread)
@@ -505,6 +574,13 @@ class LocalApp(HTTPServer):
                 self.tray.close()
             self.lab.close()
             self.diagnostics.close()
+        if self.auto_backup:
+            from argos_backup import automatic
+            workers = (self.feed.thread, self.observation.thread, self.export.thread)
+            result = (dict(status="failed") if any(t and t.is_alive() for t in workers)
+                      else automatic(self.scope))
+            if channel:
+                channel.send(("backup", result["status"]))
 
 
 def show_existing(silent=False):
@@ -530,6 +606,8 @@ def main():
     mode.add_argument("--tray", action="store_true", help="Start in the Windows tray only.")
     mode.add_argument("--no-tray", action="store_true", help="Use only the browser.")
     parser.add_argument("--port", type=int)
+    parser.add_argument("--no-auto-backup", action="store_true", help="Skip the clean shutdown snapshot.")
+    parser.add_argument("--watchdog", action="store_true", help="Also supervise headless or browser-only runs.")
     parser.add_argument("--owner", default="local", help="Local profile alias. Not a login or key.")
     parser.add_argument("--account", default="default", help="Paper account alias, not a broker account number.")
     parser.add_argument("--db", default=default_database(),
@@ -540,14 +618,25 @@ def main():
     if args.port is None:
         args.port = DEFAULT_PORT if (args.owner, args.account) == ("local", "default") else 0
     tray = sys.platform == "win32" and not (args.headless or args.no_tray)
+    config = dict(port=args.port, db=args.db, owner=args.owner, account=args.account, tray=tray,
+                  headless=args.headless, browser=not args.headless and not (tray and args.tray),
+                  default_profile=default_profile, auto_backup=not args.no_auto_backup)
+    if tray or args.watchdog:
+        raise SystemExit(watchdog.supervise(watchdog.launch, config))
+    serve(config)
+
+
+def serve(config, channel=None, restart=0):
+    tray = config["tray"]
     try:
-        with LocalApp(args.port, args.db, owner=args.owner, account=args.account) as server:
-            server.run(not args.headless and not (tray and args.tray), tray=tray)
+        with LocalApp(config["port"], config["db"], owner=config["owner"], account=config["account"],
+                      channel=channel, restart=restart, auto_backup=config["auto_backup"]) as server:
+            server.run(config["browser"] and not (restart and tray), tray=tray)
     except (OSError, sqlite3.Error, ValueError) as exc:
-        if args.headless or sys.platform != "win32":
+        if config["headless"] or sys.platform != "win32" or restart or channel and "server" in locals():
             raise
-        if (tray and default_profile and args.port == DEFAULT_PORT and getattr(exc, "winerror", None) == 10048
-                and show_existing(args.tray)):
+        if (tray and config["default_profile"] and config["port"] == DEFAULT_PORT and getattr(exc, "winerror", None) == 10048
+                and show_existing(not config["browser"])):
             return
         import ctypes
         message = ("모의 계좌 파일을 열 수 없습니다. 파일과 저장 위치를 확인하세요."

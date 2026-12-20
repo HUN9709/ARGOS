@@ -78,10 +78,12 @@ def _summarize(feed, entry):
             and not context["rehearsal"])
     app_verified = saved["verified"] is True
     before_stop = context["before_stop"] is True
+    # A pair seen before stop does not establish that its decision finished in time.
+    valid_before_stop = context.get("valid_before_stop") is True
     restarted = bool(live and app_verified and before_stop and saved["assessment"]["passed"] is True)
     phase523 = restarted and checks["passed"] and no_send
     measured = any(row["valid"] and row["latency_ms"] is not None for row in evaluation["rows"])
-    phase53 = phase523 and measured and saved["observation_passed"] is True
+    phase53 = phase523 and valid_before_stop and measured and saved["observation_passed"] is True
     remaining = []
     if not live:
         remaining.append("키움 모의 장중 실수신 미확인")
@@ -93,15 +95,17 @@ def _summarize(feed, entry):
         remaining.append("앱 재시작 후 장중 기록 검증 미확인")
     if not measured or not live:
         remaining.append("실시간 유효 판단과 수신부터 완료까지의 지연 미확인")
+    if live and not valid_before_stop:
+        remaining.append("수집 중지 전 유효 판단 완료 미확인")
     if not no_send:
         remaining.append("외부 주문 잠금과 미전송 조건 미충족")
-    if not phase53:
-        remaining.append("장중 무주문 판단 통과 미확인")
+    if saved["observation_passed"] is not True:
+        remaining.append("앱의 장중 무주문 판단 통과 미확인")
     remaining.append("작업 격리와 실제 증권사 모의 주문은 별도 시험")
     decisions = feed["decisions"]
     return dict(run_id=feed["run_id"], source=feed["source"], live=live,
                 complete=feed["complete"], verified=True, app_verified=app_verified,
-                restart_verified=restarted, observed_before_stop=before_stop,
+                restart_verified=restarted, observed_before_stop=before_stop, valid_before_stop=valid_before_stop,
                 phase523_passed=phase523, phase53_passed=phase53,
                 versions=dict(feed=feed["format"], observation=evaluation["version"],
                               strategy=evaluation["strategy"], model=evaluation["model"]),
@@ -122,15 +126,21 @@ def _summarize(feed, entry):
                 remaining=remaining)
 
 
-def verify(db, run_id, *, owner="local", account="default"):
-    """Check archive bindings and replay the exact observation, including completion times."""
-    if not isinstance(run_id, str) or not re.fullmatch("[a-f0-9]{32}", run_id):
-        raise ValueError("관찰 실행 ID를 확인하세요.")
+def existing_profile(db, *, owner="local", account="default"):
+    """Resolve an existing scope and its internal ledger binding without opening a writable session."""
     scope = open_scope(db, owner=owner, account=account, readonly=True)
     with closing(sqlite3.connect(scope.db.as_uri() + "?mode=ro", uri=True, timeout=.5)) as ledger:
         if ledger.execute("PRAGMA application_id").fetchone()[0] != load("trading.portfolio").APPLICATION_ID:
             raise ValueError(_BAD)
         (ledger_id,), = ledger.execute("SELECT account_id FROM account WHERE id=1")
+    return scope, ledger_id
+
+
+def verify(db, run_id, *, owner="local", account="default"):
+    """Check archive bindings and replay the exact observation, including completion times."""
+    if not isinstance(run_id, str) or not re.fullmatch("[a-f0-9]{32}", run_id):
+        raise ValueError("관찰 실행 ID를 확인하세요.")
+    scope, ledger_id = existing_profile(db, owner=owner, account=account)
     binding = policy.fingerprint("feed.v1", scope.context("feed").namespace("history"), ledger_id)
     with closing(Journal(scope, ledger_id, readonly=True)) as journal:
         entry = journal.read(run_id)
