@@ -9,13 +9,18 @@ import threading
 from uuid import uuid4
 import zlib
 
-from argos_experiment import SEEDS, VERSION, experiment, performance, providers
+from argos_experiment import SEEDS, VERSION, experiment as local_experiment, performance, providers
+from argos_workers import compute
 from argos_replay import _digest, _serialize, UnsupportedHistory
 from argos_scope import guard_archive
 from argos_timing import add_timing_options, normalize_timing, timing_from_args
 
 
 LEGACY = "argos-lab.v1"
+
+
+def experiment(scenario, progress, **options):
+    return compute("lab", dict(scenario=scenario, **options), progress)
 
 
 def _compatible(report):
@@ -71,7 +76,7 @@ def verify(archive):
     scenario = report["scenario"]
     selector = (_recorded(archive["captures"],archive["selection_config"])
                 if "captures" in archive else None)
-    repeated = experiment(scenario, dataset=archive["dataset"] if scenario=="custom" else None,
+    repeated = local_experiment(scenario, dataset=archive["dataset"] if scenario=="custom" else None,
                           recorded=selector, timing=report["timing"])
     if _reproducible(archive) != _reproducible(repeated):
         raise ValueError("재훈련 결과 또는 계좌 판단 기록 불일치")
@@ -247,7 +252,7 @@ def main():
         selector = (_recorded([read(p) for p in args.responses],
                               dict(provider=args.provider,mode="sequential",weight=30))
                     if args.responses else None)
-        result = experiment("custom" if args.market else (args.scenario or "normal"),
+        result = local_experiment("custom" if args.market else (args.scenario or "normal"),
                             dataset=read(args.market) if args.market else None, recorded=selector, timing=timing)
         if args.output:
             with args.output.open("x",encoding="utf-8") as f:

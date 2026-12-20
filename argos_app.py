@@ -1,4 +1,8 @@
-"""Local Windows launcher and composition root. No credentials or external orders."""
+"""Local Windows launcher. No external orders."""
+if __name__ == "__main__":
+    import multiprocessing
+    multiprocessing.freeze_support()
+
 import argparse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
@@ -23,12 +27,16 @@ from argos_scope import open_scope
 from argos_diagnostics import Diagnostics
 from argos_gateway import Gateway
 from argos_feed import Feed
+from argos_memory import Memory
+from argos_observation import Observation
+from argos_workers import cancel_computation
 
 
 BASE = directory("interface")
 FILES = ("index.html", "app.css", "app.js", "dashboard.html", "recipes.js", "studio.js", "studio.css",
          "replay.js", "replay.css", "compare.js", "compare.css", "lab.js", "lab.css",
-         "shadow.js", "shadow.css", "broker.js", "broker.css", "feed.js", "feed.css")
+         "shadow.js", "shadow.css", "broker.js", "broker.css", "feed.js", "feed.css",
+         "operations.js", "operations.css", "memory.js")
 TYPES = {".css": "text/css", ".html": "text/html", ".js": "text/javascript"}
 DEFAULT_PORT = 47831
 
@@ -65,6 +73,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Host") != self.server.host:
             return self.reply(403, {})
         route, _, query = self.path.partition("?")
+        if route in ("/memory", "/observation"):
+            return self.local_tool(route[1:])
         if route == "/feed":
             return self.market_feed()
         if self.path == "/gateway":
@@ -113,6 +123,8 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200, content, TYPES[file.suffix])
 
     def do_POST(self):
+        if self.path in ("/memory", "/observation"):
+            return self.local_tool(self.path[1:])
         if self.path == "/feed":
             return self.market_feed()
         if self.path == "/gateway":
@@ -148,6 +160,46 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(409, dict(error=str(exc), state=app.state()))
         self.reply(200, result)
 
+    def local_tool(self, purpose):
+        post = self.command == "POST"
+        operation = "observe" if purpose == "observation" else "research"
+        if (not self.authorized(purpose, operation if post else "read")
+                or post and (self.headers.get("Origin") != self.server.url
+                             or self.headers.get("Content-Type") != "application/json")):
+            return self.reply(403, {})
+        self.server.last = time.monotonic()
+        if post:
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= (16384 if purpose == "memory" else 512):
+                    raise ValueError
+                body = json.loads(self.rfile.read(size), object_pairs_hook=unique_fields)
+                if type(body) is not dict:
+                    raise ValueError
+            except (ValueError, RecursionError):
+                return self.reply(400, dict(error="명령 항목을 확인하세요."))
+        try:
+            if purpose == "memory":
+                if self.path != "/memory":
+                    return self.reply(400, {})
+                memory = self.server.memory
+                return self.reply(200, memory.command(body) if post else memory.state())
+            query = re.fullmatch(r"/observation(?:\?run_id=([a-f0-9]{32}))?", self.path)
+            if not query:
+                return self.reply(400, {})
+            observer = self.server.observation
+            if not post:
+                return self.reply(200, observer.state(query[1]))
+            result = observer.command(self.server.account_view(), body)
+            return self.reply(202 if result["busy"] else 200, result)
+        except ValueError as exc:
+            message = str(exc)
+            if not message or not re.fullmatch(r"[가-힣0-9 .,·]+", message):
+                message = "저장 기록과 요청 조건을 확인하세요."
+            return self.reply(409, dict(error=message))
+        except (sqlite3.Error, OSError, KeyError, TypeError, OverflowError, zlib.error):
+            return self.reply(503, dict(error="해당 기능의 저장소를 열 수 없습니다. 기존 기록을 보존하세요."))
+
     def market_feed(self):
         post = self.command == "POST"
         if (not self.authorized("feed", "collect" if post else "read")
@@ -168,7 +220,7 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError, RecursionError):
                 return self.reply(400, dict(error="시세 요청을 확인하세요."))
         try:
-            account = self.server.app.account
+            account = self.server.account_view()
             if not post:
                 return self.reply(200, feed.state(account, query[1]))
             try:
@@ -342,9 +394,24 @@ class LocalApp(HTTPServer):
             self.comparisons = Comparisons(self.db)
             self.lab = Lab(self.db)
             self.diagnostics = Diagnostics(self.scope, self.app.account["account_id"])
+            self.memory = Memory(self.scope, self.app.account["account_id"])
+            self.observation = Observation(self.scope, self.app.account["account_id"], self.feed)
+            self.feed.observer = self.observation
+            self.observation.research_active = lambda: any(
+                worker.thread and worker.thread.is_alive() for worker in (self.lab, self.diagnostics))
         except BaseException:
             self.server_close()
             raise
+
+    def account_view(self):
+        return dict(self.app.account, fee_bps=self.app.fee_bps, tax_bps=self.app.tax_bps, locked=self.app.locked)
+
+    def server_close(self):
+        if hasattr(self, "observation"):
+            self.observation.close()
+        if hasattr(self, "memory"):
+            self.memory.close()
+        super().server_close()
 
     def get_request(self):
         conn, addr = super().get_request()
@@ -377,6 +444,7 @@ class LocalApp(HTTPServer):
                 self.app.interrupt.clear()
 
     def pause_gateway(self):
+        self.observation.stop()
         try:
             self.gateway.pause("앱에서 송신 중지")
         except sqlite3.Error:
@@ -424,6 +492,11 @@ class LocalApp(HTTPServer):
                     self.tray.set_status(self.app.modes.can_trade("paper") or self.gateway.enabled)
                 self.handle_request()
         finally:
+            self.observation.stop()
+            cancel_computation(self.lab.thread)
+            cancel_computation(self.diagnostics.thread)
+            self.observation.close()
+            self.memory.close()
             self.feed.close()
             self.gateway.close()
             self.comparisons.close()

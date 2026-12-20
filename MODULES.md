@@ -2,7 +2,19 @@
 
 목표는 종목 선정에 쓰는 GPT를 Claude로 바꿔도 SOI 관리자, 매매 판단, 위험 관리, 주문 코드가 그대로 동작하게 하는 것이다. 같은 원칙을 시세 수집, 매매 모델, 장애 진단에도 적용한다.
 
-**현재 범위**는 [5.2.1 봉 마감·5.2.2 연속 저장과 재생](PHASE522_VERIFICATION.md)까지다. [4.5단계 모듈 계약](#45단계-모듈-계약)의 나머지 항목과 [5.2 안정화 및 장중 검증 이후 작업](PHASE5_PROTOCOL.md)은 향후 구현 기준이다.
+**[5.4 로컬 사전 개발까지 검증](PHASE54_LOCAL_VERIFICATION.md)**. [모듈 계약](#45단계-모듈-계약)의 실제 공급자와 [키움 모의 장중 수신·주문](PHASE5_PROTOCOL.md)은 이후 검증 범위다.
+
+## 관찰·연구 명령
+
+GET과 POST 모두 로컬 세션을 요구한다. POST는 같은 출처의 JSON으로 현재 `revision`과 `action`을 보낸다. 클라이언트는 계좌, 공급자 주소, 인증값이나 주문 ID를 지정할 수 없다. 실행 중인 비동기 관찰은 202를 반환한다. 상태가 달라진 경우 409 응답을 확인하고 새로 조회한다.
+
+| 경로 | 허용 범위 | 경계 |
+|---|---|---|
+| `/observation` | 최근 기록, 사건, 잠금과 작업 상태. 조회 시 `?run_id=`로 기록 선택. `demo`는 정상·단절, `inspect`는 종료된 v2, `verify`는 시세·판단 대조, `stop`은 중지 | 시세 저장 순번과 시작 계좌를 고정하며 과거 입력을 실수신으로 인정하지 않는다. |
+| `/observation`의 `rehearse` | `normal`, `reject`, `unknown`, `blocked` 중 하나만 지정 | 매번 새로운 합성 입력과 독립된 연습 계좌에서 실행한다. 재생 시 연습 주문을 반복하지 않는다. |
+| `/memory` | `chat`, `settings`, `summarize`, `forget`, `delete`, `clear`와 `research`, `resume`, `stop` | 모의 연구와 대화 전용. 거래, 한도 해제, 운영 관심 종목 변경을 허용하지 않는다. |
+
+[판단](modules/argos-investment/observation.py)은 `observation.v1`의 규칙·비용·한도와 마감 입력을 고정한다. [작업 제어](modules/argos-controller/research_work.py)는 한 대상에 결과를 한 번만 채택한다. [기억 모듈](modules/argos-ai/memory.py)은 출처가 확인되는 한글 주제와 원문 구간을 다룬다.
 
 ## 5.2 시세 수집과 재생
 

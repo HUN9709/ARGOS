@@ -63,8 +63,9 @@ def check_registration_help(page):
         tab.goto(page.url + "dashboard.html#broker")
         tab.locator("a.feed-link").click()
         expect(tab.locator("#show-feed")).to_have_attribute("aria-pressed", "true")
-        expect(tab.locator("#feed-view")).to_contain_text("계좌 APP KEY 관리")
-        expect(tab.locator("#feed-view input[type=password]")).to_have_count(0)
+        tab.locator("#feed-settings").click()
+        expect(tab.locator("#settings-view")).to_contain_text("계좌 APP KEY 관리")
+        expect(tab.locator("#settings-view input[type=password]")).to_have_count(0)
         for name in ("paste", "register"):
             button = tab.locator("#feed-" + name)
             expect(button).to_be_enabled()
@@ -105,7 +106,7 @@ def check_tray_dialog(binary, browser):
             assert response.request.post_data_json == {"action": action, "revision": revision}
 
         try:
-            page.goto(f"http://{HOST}:{client.port}/#feed")
+            page.goto(f"http://{HOST}:{client.port}/#settings")
             paste, cancel = page.locator("#feed-paste"), page.locator("#feed-cancel-paste")
             expect(paste).to_be_enabled()
             expect(cancel).to_be_hidden()
@@ -221,12 +222,13 @@ def run(binary, browser, previous, screenshot, previous_feed=None):
         print("PASS restart, independent profile, archived replay, no automatic connection", flush=True)
         # Launch the native dialog from this isolated binary. Never populate the controls
         # or touch the clipboard. The harness exits the app with the dialog still open.
+        page.locator("#show-settings").click()
         with page.expect_response(lambda r: r.url.endswith("/feed") and r.request.method == "POST") as pending:
             page.locator("#feed-paste").click()
         response = pending.value
         assert response.status == 202
         assert response.request.post_data_json == {"action": "paste", "revision": api(page, "/feed")["revision"] - 1}
-        expect(page.locator("#feed-status")).to_contain_text("Windows")
+        expect(page.locator("#settings-status")).to_contain_text("Windows")
         expect(page.locator("#feed-register")).to_be_disabled()
         page.wait_for_timeout(450)
         status = api(page, "/feed")

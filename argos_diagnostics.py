@@ -10,7 +10,12 @@ import threading
 import zlib
 
 from argos_replay import _digest, _serialize
-from argos_shadow import VERSION, diagnose, providers, validate
+from argos_shadow import VERSION, diagnose as local_diagnose, providers, validate
+from argos_workers import compute
+
+
+def diagnose(**options):
+    return compute("shadow", options)
 
 
 def _checked(payload):
@@ -42,7 +47,7 @@ def _content(archive):
 def verify(payload):
     saved = _checked(payload)
     report = saved["report"]
-    rebuilt = diagnose(**{k:report[k] for k in ("scenario","period","seed")})
+    rebuilt = local_diagnose(**{k:report[k] for k in ("scenario","period","seed")})
     if _content(saved) != _content(rebuilt):
         raise ValueError("재생한 계좌와 판단 기록이 일치하지 않습니다.")
     return report["run_id"]

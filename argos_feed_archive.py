@@ -207,6 +207,10 @@ class Archive:
     def read(self, rid, *, verify=False):
         return self._read(rid, verify)
 
+    def review(self, rid, observer):
+        """Consume a verified v2 stream for ex-post analysis. Discard results on any error."""
+        return self._read(rid, True, observer)
+
     def derive(self, rid, interval):
         """Latest corrected OHLCV for inspection only. Never replaces point-in-time decisions."""
         if interval not in _INTERVALS:

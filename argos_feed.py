@@ -147,6 +147,13 @@ class Feed:
         self.message = "모의 시세 전용 · 주문 기능 없음"
         self.error = ""
         self.changed = False
+        self.observer = None
+        self.capture = None
+
+    @property
+    def unsaved(self):
+        current = self.capture
+        return len(current.events) if current else 0
 
     def close(self):
         with self.lock:
@@ -242,6 +249,10 @@ class Feed:
                 self.error = ""
                 self.message = "이 PC에 저장한 키를 삭제했습니다. 키움 발급 상태는 유지됩니다."
                 return self.state(account)
+            if self.observer and action in ("demo", "stream"):
+                official = (self.factory is adapter.KiwoomMock and
+                            (self.client is None or type(self.client) is adapter.KiwoomMock))
+                self.observer.begin(account, action == "stream" and official)
             if action == "verify":
                 self.report = self.archive.read(body["run_id"])
             elif plan:
@@ -267,6 +278,8 @@ class Feed:
             self.report = report
             if self.active in ("history", "stream"):
                 self.live["last_saved_at"] = report["last_saved_at"]
+            if self.observer and self.active in ("stream", "demo"):
+                self.observer.update(report)
 
     def _connection(self, connected, message):
         with self.lock:
@@ -370,8 +383,9 @@ class Feed:
     def _collect(self, body, plan):
         source = body.get("scenario", body["action"])
         capture = Capture(self.archive, source, plan, body["wait_ms"], self._publish)
+        self.capture = capture
         if source in ("normal", "gap"):
-            for event in tape.demo(plan, source):
+            for event in tape.demo(plan, source, momentum=self.observer is not None):
                 capture.accept(event)
             capture.save(True)
             return "로컬 시세를 기록했습니다. 재생 검증으로 결과를 대조하세요."
@@ -446,6 +460,9 @@ class Feed:
                         self.live["auth"] = "unknown"
                 self.connected = False
                 self.message, self.error = message, error
+                self.capture = None
+                if self.observer and body["action"] in ("stream", "demo"):
+                    self.observer.finish(error, self.report)
                 self.active = "idle"
                 self.revision += 1
                 if self.closed:
