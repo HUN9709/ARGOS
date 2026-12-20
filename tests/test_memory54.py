@@ -11,9 +11,9 @@ import threading
 import unittest
 from unittest.mock import patch
 
-from argos_engine import Session
-import argos_memory as app
-from argos_scope import open_scope
+from app.argos_engine import Session
+from app import argos_memory as app
+from app.argos_scope import open_scope
 
 
 class Conversations(unittest.TestCase):

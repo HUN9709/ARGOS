@@ -1,0 +1,53 @@
+#study46-panel {
+  margin-top: 17px;
+  min-width: 0;
+  background: var(--paper);
+  border: 1px solid #b9d1f4;
+  border-radius: 13px;
+}
+#study46-panel > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 15px 22px;
+  background: #eef5ff;
+  border-radius: inherit;
+  list-style: none;
+}
+#study46-panel > summary::-webkit-details-marker { display: none }
+#study46-panel > summary::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+#study46-panel[open] > summary { border-radius: 12px 12px 0 0 }
+#study46-panel[open] > summary::before { transform: rotate(45deg) }
+#study46-panel summary strong { font-size: 17px; letter-spacing: -.5px }
+#study46-status { margin-left: auto }
+#study46-panel .s46-body { padding: 20px 24px }
+#study46-fields { min-width: 0; border: 0; margin: 14px 0 0; padding: 0 }
+#study46-fields legend { padding: 0; font-weight: 600 }
+#study46-fields .rp-params { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 10px }
+#study46-fields label:first-child { grid-column: auto }
+#study46-fields input:invalid { border-color: var(--red) }
+#study46-progress { width: min(170px, 100%); accent-color: var(--blue) }
+#study46-panel .ops-rule { margin-top: 20px }
+#study46-panel .ops-metrics { grid-template-columns: repeat(4, minmax(0,1fr)); margin-top: 12px }
+#study46-cohort > div { padding: 12px; background: var(--ground); border-radius: 9px }
+#study46-panel .scroll td:last-child { min-width: 0; white-space: nowrap }
+#study46-panel .scroll td:first-child { font-weight: 600 }
+#study46-decision { font-size: 17px }
+@media (max-width: 810px) {
+  #study46-panel > summary, #study46-panel .s46-body { padding: 14px }
+  #study46-fields .rp-params, #study46-panel .ops-metrics { grid-template-columns: repeat(2, minmax(0,1fr)) }
+  #study46-fields label { font-size: 12px }
+}
+@media (max-width: 540px) {
+  #study46-panel .rp-seal { order: 3; flex-basis: 100%; text-align: center }
+  #study46-panel .ops-controls button { padding-inline: 8px }
+  #study46-fields label { grid-template-rows: 1fr auto }
+}

@@ -5,12 +5,12 @@ import json
 from pathlib import Path
 import sqlite3
 
-from argos_modules import load
+from app.argos_modules import load
 from argos_replay import (INTERESTS, LEGACY as REPLAY_LEGACY, UnsupportedHistory, _digest,
                           _serialize, deterministic, lookup_decision, simulate)
-from argos_samples import START, sample
-from argos_scope import guard_archive
-from argos_timing import moment
+from app.argos_samples import START, sample
+from app.argos_scope import guard_archive
+from app.argos_timing import moment
 
 
 sources = load("data.sources")

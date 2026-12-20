@@ -10,8 +10,8 @@ import threading
 import zlib
 
 from argos_replay import _digest, _serialize
-from argos_shadow import VERSION, diagnose as local_diagnose, providers, validate
-from argos_workers import compute
+from app.argos_shadow import VERSION, diagnose as local_diagnose, providers, validate
+from app.argos_workers import compute
 
 
 def diagnose(**options):

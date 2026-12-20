@@ -11,9 +11,9 @@ import unittest
 from unittest.mock import patch
 
 from argos_app import LocalApp
-from argos_feed import Capture, tape
-from argos_workers import Job, WorkerStopped
-from argos_observe_store import Hypothetical
+from app.argos_feed import Capture, tape
+from app.argos_workers import Job, WorkerStopped
+from app.argos_observe_store import Hypothetical
 
 
 class OperationTests(unittest.TestCase):
@@ -206,8 +206,8 @@ class OperationTests(unittest.TestCase):
         self.assertTrue(self.obs.state(other["run_id"])["report"]["verified"])
 
     def test_worker_measures_allocation_before_freezing_new_completion(self):
-        from argos_modules import load
-        from argos_workers import _compute
+        from app.argos_modules import load
+        from app.argos_workers import _compute
         strategy = load("investment.observation")
         report = self.run_once()
         feed = self.app.feed.archive.read(report["run_id"])
@@ -291,7 +291,7 @@ class OperationTests(unittest.TestCase):
     def test_terminated_worker_does_not_disable_tray_or_create_a_live_route(self):
         self.app.lab.start("normal")
         end = time.monotonic() + 4
-        from argos_workers import cancel_computation
+        from app.argos_workers import cancel_computation
         while self.app.lab.status()["status"] == "running" and time.monotonic() < end:
             cancel_computation(self.app.lab.thread)
             time.sleep(.025)

@@ -11,7 +11,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
-import argos_studio as studio
+from app import argos_studio as studio
 
 
 def cashflow(reference, qty, side, multiplier):

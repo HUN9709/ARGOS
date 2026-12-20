@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from argos_app import LocalApp
-from argos_engine import DELAY
+from app.argos_engine import DELAY
 
 
 def delayed_response(scenario, *, progress):

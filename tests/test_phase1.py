@@ -10,7 +10,7 @@ import sys
 import tempfile
 import unittest
 
-from argos_engine import Session, KST
+from app.argos_engine import Session, KST
 
 
 A, B = "005930", "000660"
@@ -138,7 +138,7 @@ class Acceptance(unittest.TestCase):
         self.app.close()
         script = """import os,sys
 from datetime import datetime
-from argos_engine import Session, KST
+from app.argos_engine import Session, KST
 app = Session(sys.argv[1], wall_clock=lambda: datetime(2026,12,17,10,30,tzinfo=KST))
 app.command('paper',0)
 app.command('unknown',1,side='buy',symbol='005930',qty=2)

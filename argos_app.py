@@ -18,25 +18,28 @@ import threading
 import time
 import webbrowser
 
-from argos_engine import DEMOS, Session, check_fields
-from argos_modules import directory
+from app.argos_engine import DEMOS, Session, check_fields
+from app.argos_modules import directory
 from argos_replay import replay
 from argos_compare import Comparisons
 from argos_lab import Lab
-from argos_scope import open_scope
+from app.argos_scope import open_scope
 from argos_diagnostics import Diagnostics
-from argos_gateway import Gateway
-from argos_feed import Feed
-from argos_memory import Memory
-from argos_observation import Observation
-from argos_workers import cancel_computation
-import argos_watchdog as watchdog
-from argos_export import Export
-from argos_newsroom import Newsroom
-from argos_studio import Studio
+from app.argos_gateway import Gateway
+from app.argos_feed import Feed
+from app.argos_memory import Memory
+from app.argos_observation import Observation
+from app.argos_workers import cancel_computation
+from app import argos_watchdog as watchdog
+from app.argos_export import Export
+from app.argos_newsroom import Newsroom
+from app.argos_studio import Studio
+from app.argos_study46 import Study
 
 
 BASE = directory("interface")
+STUDY_BASE = Path(__file__).resolve().parent / "app" / "study46"
+STUDY_FILES = ("panel.html", "panel.css", "panel.js")
 FILES = ("index.html", "app.css", "app.js", "dashboard.html", "recipes.js", "studio.js", "studio.css",
          "replay.js", "replay.css", "compare.js", "compare.css", "lab.js", "lab.css",
          "shadow.js", "shadow.css", "broker.js", "broker.css", "feed.js", "feed.css",
@@ -79,12 +82,12 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Host") != self.server.host:
             return self.reply(403, {})
         route, _, query = self.path.partition("?")
-        if route in ("/newsroom", "/studio", "/studio/export"):
+        if route in ("/newsroom", "/studio", "/studio/export", "/study46", "/study46/export"):
             return self.research(route)
         if self.path == "/operations":
             if not self.authorized("paper", "read"):
                 return self.reply(403, {})
-            from argos_backup import status
+            from app.argos_backup import status
             return self.reply(200, dict(watch=self.server.guard.state(),
                                         backup=status(self.server.scope, enabled=self.server.auto_backup)))
         if route in ("/training", "/training/download"):
@@ -126,7 +129,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, self.server.app.state())
         name = "index.html" if self.path == "/" else self.path[1:]
         if name == "favicon.ico":
-            return self.reply(200, Path(__file__).with_name("argos.ico").read_bytes(), "image/x-icon")
+            return self.reply(200, (Path(__file__).parent / "app" / "argos.ico").read_bytes(), "image/x-icon")
+        if name in ("study46/panel.css", "study46/panel.js"):
+            asset = STUDY_BASE / name.partition("/")[2]
+            return self.reply(200, asset.read_bytes(), TYPES[asset.suffix])
         if name not in FILES:
             return self.reply(404, {})
         file = BASE / name
@@ -134,9 +140,13 @@ class Handler(BaseHTTPRequestHandler):
         if name == "index.html":
             for tag, fragment in FRAGMENTS.items():
                 content = content.replace(tag, (BASE / fragment).read_bytes())
+            anchor = b'<p id="rl-error" class="ops-error" role="alert"></p>'
+            content = content.replace(anchor, anchor + (STUDY_BASE / "panel.html").read_bytes(), 1)
             content = content.replace(b"<!--ARGOS_EXTRA_HEAD-->",
                                       b'<link rel="stylesheet" href="research-panels.css">'
-                                      b'<script src="research-panels.js" defer></script>')
+                                      b'<script src="research-panels.js" defer></script>'
+                                      b'<link rel="stylesheet" href="study46/panel.css">'
+                                      b'<script src="study46/panel.js" defer></script>')
             content = content.replace(b'content="offline"', b'content="' + self.server.token.encode() + b'"')
         elif name == "dashboard.html":
             # Offer a same-origin shortcut without giving the example dashboard a session token.
@@ -144,7 +154,7 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200, content, TYPES[file.suffix])
 
     def do_POST(self):
-        if self.path in ("/newsroom", "/studio"):
+        if self.path in ("/newsroom", "/studio", "/study46"):
             return self.research(self.path)
         if self.path == "/training":
             return self.training()
@@ -191,9 +201,10 @@ class Handler(BaseHTTPRequestHandler):
                 or post and (self.headers.get("Origin") != self.server.url
                              or self.headers.get("Content-Type") != "application/json")):
             return self.reply(403, {})
-        worker = self.server.newsroom if route == "/newsroom" else self.server.studio
-        if route == "/studio/export":
-            match = re.fullmatch(r"/studio/export\?run_id=([a-f0-9]{32})", self.path)
+        worker = getattr(self.server, route.split("/")[1])
+        exporting = route in ("/studio/export", "/study46/export")
+        if exporting:
+            match = re.fullmatch(r"/(?:studio|study46)/export\?run_id=([a-f0-9]{32})", self.path)
             if not match:
                 return self.reply(400, {})
         elif self.path != route:
@@ -211,7 +222,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(400, dict(error="연구 요청 항목을 확인하세요."))
         self.server.last = time.monotonic()
         try:
-            if route == "/studio/export":
+            if exporting:
                 return self.reply(200, worker.export(match[1]))
             result = worker.command(body) if post else worker.state()
             if result.get("order_enabled") is not False:
@@ -499,6 +510,7 @@ class LocalApp(HTTPServer):
             self.export = Export(self.scope, self.app.account["account_id"])
             self.newsroom = Newsroom(self.scope, self.app.account["account_id"])
             self.studio = Studio(self.scope, self.app.account["account_id"])
+            self.study46 = Study(self.studio)
             self.gateway = Gateway(self.scope, self.app.account["account_id"], self.app.interrupt)
             self.feed = Feed(self.scope, self.app.account["account_id"])
             self.comparisons = Comparisons(self.db)
@@ -508,7 +520,8 @@ class LocalApp(HTTPServer):
             self.observation = Observation(self.scope, self.app.account["account_id"], self.feed)
             self.feed.observer = self.observation
             self.observation.research_active = lambda: any(
-                worker.thread and worker.thread.is_alive() for worker in (self.lab, self.diagnostics, self.studio))
+                worker.thread and worker.thread.is_alive()
+                for worker in (self.lab, self.diagnostics, self.studio, self.study46))
         except BaseException:
             self.server_close()
             raise
@@ -528,7 +541,7 @@ class LocalApp(HTTPServer):
 
     def close_research(self):
         if not getattr(self, "research_closed", False):
-            for name in ("newsroom", "studio"):
+            for name in ("newsroom", "study46", "studio"):
                 if hasattr(self, name):
                     getattr(self, name).close()
             self.research_closed = True
@@ -571,11 +584,11 @@ class LocalApp(HTTPServer):
             self.gateway.stop()
 
     def _start_tray(self):
-        from argos_tray import Tray
+        from app.argos_tray import Tray
         label = ""
         if str(self.db) != str(default_database()):
             label = f"{self.scope.owner} / {self.scope.account} · {self.scope.scope_id[:6]}"
-        tray = Tray(Path(__file__).with_name("argos.ico"), self.enqueue, label=label)
+        tray = Tray((Path(__file__).parent / "app" / "argos.ico"), self.enqueue, label=label)
         try:
             tray.start()
         except OSError:
@@ -643,8 +656,9 @@ class LocalApp(HTTPServer):
             self.lab.close()
             self.diagnostics.close()
         if self.auto_backup:
-            from argos_backup import automatic
+            from app.argos_backup import automatic
             workers = (self.feed.thread, self.observation.thread, self.export.thread, self.studio.thread,
+                       self.study46.thread,
                        getattr(self.newsroom, "thread", None))
             result = (dict(status="failed") if any(t and t.is_alive() for t in workers)
                       else automatic(self.scope))
@@ -656,7 +670,7 @@ def show_existing(silent=False):
     """Another double-click on the default launcher reopens the existing window."""
     import ctypes
     from ctypes import wintypes
-    from argos_tray import CLASS_NAME, CMD_OPEN
+    from app.argos_tray import CLASS_NAME, CMD_OPEN
 
     user = ctypes.WinDLL("user32")
     user.FindWindowW.argtypes = (wintypes.LPCWSTR, wintypes.LPCWSTR)

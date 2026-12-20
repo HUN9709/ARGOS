@@ -15,11 +15,11 @@ if __package__:
 else:
     from verify_phase522 import CODE, Synthetic, at, rows
 
-from argos_engine import Session
-from argos_feed import Feed
-from argos_feed_archive import pack
-from argos_observation import Observation
-from argos_scope import open_scope
+from app.argos_engine import Session
+from app.argos_feed import Feed
+from app.argos_feed_archive import pack
+from app.argos_observation import Observation
+from app.argos_scope import open_scope
 
 
 def _digest(value):
@@ -110,7 +110,7 @@ def _record(path):
                 lag.append(report["lag_ms"])
 
         with closing(observer), closing(feed), patch.object(client, "stream", stream), \
-                patch.object(observer.journal, "save", measured_save), patch("argos_feed.now", lambda: stamp[0]):
+                patch.object(observer.journal, "save", measured_save), patch("app.argos_feed.now", lambda: stamp[0]):
             start = perf_counter()
             feed.command(account, dict(action="stream", revision=0, wait_ms=2000, capacity=1,
                                        risk=[], symbols=[CODE]))

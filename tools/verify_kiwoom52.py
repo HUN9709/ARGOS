@@ -7,8 +7,8 @@ import sys
 from threading import Event, Timer
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from argos_keys import read_pair
-from argos_modules import load
+from app.argos_keys import read_pair
+from app.argos_modules import load
 
 adapter = load("data.kiwoom")
 tapes = load("data.quote_tape")

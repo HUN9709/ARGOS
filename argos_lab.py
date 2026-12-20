@@ -9,11 +9,11 @@ import threading
 from uuid import uuid4
 import zlib
 
-from argos_experiment import SEEDS, VERSION, experiment as local_experiment, performance, providers
-from argos_workers import compute
+from app.argos_experiment import SEEDS, VERSION, experiment as local_experiment, performance, providers
+from app.argos_workers import compute
 from argos_replay import _digest, _serialize, UnsupportedHistory
-from argos_scope import guard_archive
-from argos_timing import add_timing_options, normalize_timing, timing_from_args
+from app.argos_scope import guard_archive
+from app.argos_timing import add_timing_options, normalize_timing, timing_from_args
 
 
 LEGACY = "argos-lab.v1"

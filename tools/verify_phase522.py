@@ -13,10 +13,10 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from argos_engine import Session
-from argos_feed import Capture, Feed
-from argos_feed_archive import Archive, tape
-from argos_scope import open_scope
+from app.argos_engine import Session
+from app.argos_feed import Capture, Feed
+from app.argos_feed_archive import Archive, tape
+from app.argos_scope import open_scope
 
 
 BASE = datetime.fromisoformat("2026-12-18T09:00:00+09:00")
@@ -130,7 +130,7 @@ def interrupted(path):
     if path.name != "silent.sqlite3" or not path.parent.name.startswith("argos-522-") or path.exists():
         raise ValueError("Only a new disposable test ledger is allowed")
     feed, client = offline(path)
-    with patch("argos_feed.now", return_value=at(1000)):
+    with patch("app.argos_feed.now", return_value=at(1000)):
         feed.command(ACCOUNT, dict(action="stream", revision=0, wait_ms=2000, capacity=1, risk=[], symbols=[CODE]))
         assert client.ready.wait(3)
         while time.perf_counter() - client.sent < 1:

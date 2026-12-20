@@ -11,13 +11,13 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-import argos_backup as backup
+from app import argos_backup as backup
 from argos_app import LocalApp
-from argos_engine import Session
-from argos_keys import CredentialStore
-from argos_memory import Memory
+from app.argos_engine import Session
+from app.argos_keys import CredentialStore
+from app.argos_memory import Memory
 from argos_replay import replay
-from argos_scope import open_scope
+from app.argos_scope import open_scope
 
 
 class BackupTests(unittest.TestCase):

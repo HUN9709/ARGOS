@@ -12,8 +12,8 @@ from tempfile import TemporaryDirectory
 
 from verify_phase52_ui import ROOT, isolated_app, capture, api, expect, sync_playwright
 sys.path.insert(0, str(ROOT))
-from argos_keys import CredentialStore
-from argos_scope import open_scope, policy
+from app.argos_keys import CredentialStore
+from app.argos_scope import open_scope, policy
 
 
 @contextmanager

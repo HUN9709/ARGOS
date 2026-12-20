@@ -12,9 +12,9 @@ from unittest import TestCase
 from unittest.mock import patch
 import zlib
 
-from argos_feed_archive import Archive, last_trade, pack, result, tape
-from argos_modules import load
-from argos_scope import open_scope
+from app.argos_feed_archive import Archive, last_trade, pack, result, tape
+from app.argos_modules import load
+from app.argos_scope import open_scope
 
 
 A, B = "005930", "000660"
@@ -59,7 +59,7 @@ class ArchiveTests(TestCase):
         self.store.checkpoint(saved, events, b"")
         return saved
 
-    @patch("argos_feed_archive.SEGMENT_SIZE", 3)
+    @patch("app.argos_feed_archive.SEGMENT_SIZE", 3)
     def test_continuous_replay_and_restart_across_partial_batches_and_segments(self):
         rows = [control("subscribed", -1), tick(0, 1), tick(30, 2), tick(30, 2),
                 tick(30, 2, 120), tick(300, 3), control("clock", 302), control("stop", 310)]
@@ -80,7 +80,7 @@ class ArchiveTests(TestCase):
             self.assertEqual((first["volume"], first["close"], first["complete"]), (2, 120, True))
             self.assertFalse(pending["complete"])
 
-    @patch("argos_feed_archive.SEGMENT_SIZE", 3)
+    @patch("app.argos_feed_archive.SEGMENT_SIZE", 3)
     def test_crossing_a_segment_or_skipping_rows_is_rejected_before_writing(self):
         events = tape.normalize(PLAN, [control("subscribed", -1), tick(0, 1), tick(10, 2), tick(20, 3)])
         for batch in (events, events[1:3], events[:1] + events[2:3]):
@@ -107,7 +107,7 @@ class ArchiveTests(TestCase):
             self.store.checkpoint(dict(report(events), last_seq=4, stats={"events": 4}), [extra], head)
         self.assertEqual(self.store.read(RID, verify=True), dict(report(events), verified=True))
 
-    @patch("argos_feed_archive.SEGMENT_SIZE", 2)
+    @patch("app.argos_feed_archive.SEGMENT_SIZE", 2)
     def test_all_indexes_and_segments_are_checked_before_returning_derived_data(self):
         events = tape.normalize(PLAN, [control("subscribed", -1), tick(0, 1), tick(300, 2), control("clock", 302)])
         head = self.store.checkpoint(report(events[:2]), events[:2], b"")
@@ -141,7 +141,7 @@ class ArchiveTests(TestCase):
         head = self.store.checkpoint(first, events[:1], b"")
         policy = self.store.storage()
         self.assertTrue(policy["review_due"])
-        with patch("argos_feed_archive.LIMIT_BYTES", policy["bytes"]), self.assertRaises(sqlite3.OperationalError):
+        with patch("app.argos_feed_archive.LIMIT_BYTES", policy["bytes"]), self.assertRaises(sqlite3.OperationalError):
             self.store.checkpoint(final, events[1:], head)
         self.assertEqual(self.store.read(RID, verify=True), dict(first, verified=True))
         self.store.checkpoint(final, events[1:], head)
@@ -254,7 +254,7 @@ class DeriveCliTests(TestCase):
                 for p in self.folder.rglob("*")}
 
     def test_readonly_cli_uses_same_feed_binding_for_default_and_named_scopes(self):
-        from argos_feed import Feed
+        from app.argos_feed import Feed
 
         for owner, account in (("local", "default"), ("tester", "named")):
             scope = open_scope(self.base, owner=owner, account=account)

@@ -6,6 +6,7 @@ __pycache__/
 .argos-health/
 argos-training-*.json
 argos-studio-*.json
+argos-study46-*.json
 .env
 .env.*
 *.log

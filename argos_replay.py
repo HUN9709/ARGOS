@@ -10,10 +10,10 @@ import sqlite3
 from urllib.parse import parse_qsl
 from uuid import uuid4
 
-from argos_modules import load
-from argos_samples import NAMES, SCENARIOS, sample
-from argos_scope import guard_archive
-from argos_timing import (DEFAULT_TIMING, add_timing_options, moment, normalize_timing,
+from app.argos_modules import load
+from app.argos_samples import NAMES, SCENARIOS, sample
+from app.argos_scope import guard_archive
+from app.argos_timing import (DEFAULT_TIMING, add_timing_options, moment, normalize_timing,
                           schedule, timing_from_args)
 
 

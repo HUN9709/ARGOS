@@ -107,7 +107,7 @@ class RunnerTests(unittest.TestCase):
         stamp = datetime(2026, 12, 18, 9, 3, 10, tzinfo=runner.KST)
         with (patch.object(runner, "Feed", side_effect=fake_feed),
               patch.object(runner, "_now", return_value=stamp),
-              patch("argos_feed.now", return_value=stamp.isoformat()),
+              patch("app.argos_feed.now", return_value=stamp.isoformat()),
               patch.object(runner, "LIMIT", .4)):
             result = runner._execute(runner.existing_profile(db), offline=False)
         self.assertTrue(client.stopped)

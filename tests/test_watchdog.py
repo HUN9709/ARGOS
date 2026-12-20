@@ -7,10 +7,10 @@ from unittest import TestCase
 from unittest.mock import patch
 import time
 
-import argos_watchdog as watch
+from app import argos_watchdog as watch
 from argos_app import LocalApp
-from argos_scope import open_scope
-import argos_backup as backup
+from app.argos_scope import open_scope
+from app import argos_backup as backup
 
 
 def _runtime(config, channel, restart):

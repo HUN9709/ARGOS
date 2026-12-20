@@ -8,7 +8,7 @@ import sys
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from argos_training_data import BAD, dataset
+from app.argos_training_data import BAD, dataset
 from tools.verify_intraday import existing_profile
 
 

@@ -4,9 +4,9 @@ import threading
 import unittest
 from unittest.mock import patch
 
-from argos_keys import KeyErrorLocal, _paste_template
-from argos_newsroom import Newsroom, ModelKey, PAID, MEMORY, LIMIT, feeds, models
-from argos_scope import open_scope
+from app.argos_keys import KeyErrorLocal, _paste_template
+from app.argos_newsroom import Newsroom, ModelKey, PAID, MEMORY, LIMIT, feeds, models
+from app.argos_scope import open_scope
 
 
 class FakeVault:
@@ -99,7 +99,7 @@ class NewsroomTests(unittest.TestCase):
         self.assertEqual(row["symbol"], "005930")
         self.assertEqual(row["score"], 0)
         self.assertLess(row["available_at"], row["forecast_end"])
-        with patch("argos_newsroom._now", return_value=row["expires_at"]):
+        with patch("app.argos_newsroom._now", return_value=row["expires_at"]):
             expired = self.room.state()["results"][0]
             self.assertTrue(expired["expired"])
             self.assertFalse(expired["eligible"])

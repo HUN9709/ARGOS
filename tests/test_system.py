@@ -2,7 +2,7 @@
 import json
 import unittest
 
-from argos_modules import load
+from app.argos_modules import load
 
 ledger = load("trading.ledger")
 ACCOUNT, Ledger, order = ledger.ACCOUNT, ledger.Ledger, ledger.order

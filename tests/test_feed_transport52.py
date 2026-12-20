@@ -9,9 +9,9 @@ from unittest.mock import patch
 from threading import Event
 
 from argos_app import LocalApp
-from argos_feed import Feed
-from argos_keys import CredentialStore, KeyErrorLocal, read_pair
-from argos_scope import open_scope
+from app.argos_feed import Feed
+from app.argos_keys import CredentialStore, KeyErrorLocal, read_pair
+from app.argos_scope import open_scope
 
 
 class KeyTests(unittest.TestCase):
@@ -41,7 +41,7 @@ class KeyTests(unittest.TestCase):
         stop = Event()
         stop.set()
         with patch.object(store, "_api"), patch.object(store, "write") as write, \
-                patch("argos_keys._select", return_value=self.key):
+                patch("app.argos_keys._select", return_value=self.key):
             with self.assertRaises(KeyErrorLocal):
                 store.register(stop)
             write.assert_not_called()
@@ -62,7 +62,7 @@ class KeyTests(unittest.TestCase):
     def test_paste_cannot_open_in_memory_or_write_after_shutdown(self):
         store = CredentialStore("test", True)
         stop = Event()
-        with patch("argos_keys._paste_dialog") as dialog, patch.object(store, "write") as write:
+        with patch("app.argos_keys._paste_dialog") as dialog, patch.object(store, "write") as write:
             with self.assertRaises(KeyErrorLocal):
                 store.paste(stop, "test")
             dialog.assert_not_called()
@@ -146,7 +146,7 @@ class TransportTests(unittest.TestCase):
         pair = ("demo_key_123", "demo_secret_123")
         with patch.object(feed.vault, "enabled", True), patch.object(feed.vault, "_api"), \
                 patch.object(feed.vault, "exists", side_effect=[False, True]), \
-                patch("argos_keys._paste_dialog", return_value=pair) as dialog, \
+                patch("app.argos_keys._paste_dialog", return_value=pair) as dialog, \
                 patch.object(feed.vault, "write") as write, patch.object(feed, "factory") as connect:
             body = dict(action="paste", revision=self.call()["revision"])
             for key in ("appkey", "secretkey", "account", "path", "endpoint"):
@@ -173,7 +173,7 @@ class TransportTests(unittest.TestCase):
             raise KeyErrorLocal("등록을 취소했습니다.")
         with patch.object(feed.vault, "enabled", True), patch.object(feed.vault, "_api"), \
                 patch.object(feed.vault, "exists", return_value=True), \
-                patch("argos_keys._paste_dialog", side_effect=cancel_dialog), \
+                patch("app.argos_keys._paste_dialog", side_effect=cancel_dialog), \
                 patch.object(feed.vault, "write") as write, patch.object(feed.vault, "delete") as delete:
             try:
                 self.call(dict(action="paste", revision=self.call()["revision"]), 202)
@@ -202,7 +202,7 @@ class TransportTests(unittest.TestCase):
 
         with patch.object(feed.vault, "enabled", True), patch.object(feed.vault, "_api"), \
                 patch.object(feed.vault, "exists", return_value=True), \
-                patch("argos_keys._paste_dialog", side_effect=existing_window) as dialog, \
+                patch("app.argos_keys._paste_dialog", side_effect=existing_window) as dialog, \
                 patch.object(feed.vault, "write") as write, patch.object(feed, "factory") as factory:
             revision = self.call()["revision"]
             for action in ("show_paste", "cancel_paste"):
@@ -271,7 +271,7 @@ class TransportTests(unittest.TestCase):
 
         with patch.object(feed.vault, "exists", return_value=True), \
                 patch.object(feed.vault, "read", return_value=()), patch.object(feed, "factory", Silent), \
-                patch("argos_feed.now", return_value="2026-12-18T09:00:01+09:00"):
+                patch("app.argos_feed.now", return_value="2026-12-18T09:00:01+09:00"):
             self.call(dict(action="stream", symbols=["005930"], risk=[], capacity=1, wait_ms=2000, revision=0),202)
             self.assertTrue(ready.wait(3))
             # Each request above and below closes its loopback HTTP connection.

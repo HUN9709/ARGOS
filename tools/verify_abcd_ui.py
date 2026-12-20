@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from urllib.parse import urlparse
 
 from verify_phase54_ui import api, expect, isolated_app, layout, observe, sync_playwright
-from argos_backup import catalog, profile, recover, verify_stage
+from app.argos_backup import catalog, profile, recover, verify_stage
 
 
 def check(binary, browser, screenshots):

@@ -8,10 +8,10 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 
-from argos_feed_archive import Archive, last_trade, result, tape
-from argos_modules import load
-from argos_observe_store import Journal
-from argos_scope import open_scope, policy
+from app.argos_feed_archive import Archive, last_trade, result, tape
+from app.argos_modules import load
+from app.argos_observe_store import Journal
+from app.argos_scope import open_scope, policy
 from tools.verify_intraday import existing_profile, verify
 
 

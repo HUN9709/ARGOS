@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from argos_app import LocalApp
-from argos_backup import automatic, catalog, verify
+from app.argos_backup import automatic, catalog, verify
 
 
 class ResearchHTTP(unittest.TestCase):
@@ -44,19 +44,22 @@ class ResearchHTTP(unittest.TestCase):
             return json.loads(output)
 
     def test_scope_and_origin(self):
-        for route in ["/newsroom","/studio","/studio/export?run_id="+"b"*32]:
+        for route in ["/newsroom","/studio","/studio/export?run_id="+"b"*32,
+                      "/study46","/study46/export?run_id="+"b"*32]:
             self.request(route, expected=403, **{"X-Argos-Session":""})
             self.request(route, expected=403, Host="example.invalid")
-        for route in ["/newsroom","/studio"]:
+        for route in ["/newsroom","/studio","/study46"]:
             self.request(route, {}, 403, Origin="https://example.invalid")
             self.request(route, {}, 403, **{"Content-Type":"text/plain"})
             self.request(route+"?action=buy", expected=400)
             self.assertFalse(self.request(route)["order_enabled"])
         self.request("/studio/export?run_id=../../bad", expected=400)
         self.request("/studio/export?run_id="+"b"*32, expected=409)
+        self.request("/study46/export?run_id=../../bad", expected=400)
+        self.request("/study46/export?run_id="+"b"*32, expected=409)
 
     def test_strict_json_and_no_order_fields(self):
-        for route in ["/newsroom","/studio"]:
+        for route in ["/newsroom","/studio","/study46"]:
             for raw in ['[]','{"action":"clear","action":"train"}','{"revision":NaN}','x'*16385]:
                 self.request(route, raw, 400)
             for key in ("qty","order","model_key","token","url","target","account"):
@@ -70,7 +73,7 @@ class ResearchHTTP(unittest.TestCase):
         state = self.request(route)
         rid = state["stories"][0]["id"]
         body = dict(action="analyze",revision=state["revision"],provider="openai",story_id=rid,confirmed=False)
-        with patch("argos_newsroom.models.fetch_once",side_effect=AssertionError) as fetch:
+        with patch("app.argos_newsroom.models.fetch_once",side_effect=AssertionError) as fetch:
             self.request(route,body,409)
             fetch.assert_not_called()
         body.update(provider="mock")

@@ -9,7 +9,7 @@ from threading import Event, Thread
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from argos_keys import CredentialStore, KeyErrorLocal
+from app.argos_keys import CredentialStore, KeyErrorLocal
 
 
 WM_SETTEXT, WM_GETTEXT, WM_GETTEXTLENGTH = 0x000C, 0x000D, 0x000E

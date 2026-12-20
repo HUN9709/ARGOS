@@ -27,7 +27,7 @@ def record(path):
                 return
             yield event
 
-    with closing(feed), patch.object(client, "stream", stream), patch("argos_feed.now", lambda: stamp[0]):
+    with closing(feed), patch.object(client, "stream", stream), patch("app.argos_feed.now", lambda: stamp[0]):
         feed.command(ACCOUNT, dict(action="stream", revision=0, wait_ms=2000, capacity=1, symbols=[CODE], risk=[]))
         assert client.ready.wait(45)
         for _ in range(100):

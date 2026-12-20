@@ -2,8 +2,8 @@
 from datetime import datetime, timedelta
 import unittest
 
-from argos_experiment import data, evaluate, experiment, learning, prepare
-from argos_timing import moment
+from app.argos_experiment import data, evaluate, experiment, learning, prepare
+from app.argos_timing import moment
 
 
 def delay(rows):

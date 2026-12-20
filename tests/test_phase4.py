@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 from argos_app import LocalApp
 from argos_compare import DEFAULT, sample_records
-from argos_experiment import (INITIAL, SEEDS, STRATEGIES, data, evaluate, experiment,
+from app.argos_experiment import (INITIAL, SEEDS, STRATEGIES, data, evaluate, experiment,
                               learning, prepare, providers)
 from argos_lab import Lab, _digest, _recorded, _serialize, verify
 from argos_research import capture

@@ -4,7 +4,7 @@ import subprocess
 import sys
 import unittest
 
-from argos_modules import directory, load
+from app.argos_modules import directory, load
 from argos_app import DEMOS, Session, unique_fields
 
 ui_demo = load("interface.run").demo

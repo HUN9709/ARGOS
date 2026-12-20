@@ -10,7 +10,7 @@ from threading import Event, Thread
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from argos_keys import CredentialStore
+from app.argos_keys import CredentialStore
 
 
 def select(role, path):

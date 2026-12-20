@@ -13,8 +13,8 @@ from unittest.mock import patch
 from argos_app import LocalApp
 from argos_diagnostics import verify
 from argos_replay import _digest, _serialize
-from argos_shadow import diagnose, providers, STAGES, INITIAL, FEE, TAX
-from argos_timing import moment
+from app.argos_shadow import diagnose, providers, STAGES, INITIAL, FEE, TAX
+from app.argos_timing import moment
 
 
 OPTIONS = dict(seed=7, period="test", scenario="normal")
@@ -136,7 +136,7 @@ class DiagnosticsResults(unittest.TestCase):
         self.assertTrue(any(o["unavailable"] for o in self.gap["report"]["accounts"][0]["opportunities"]))
 
     def test_future_mark_cannot_modify_decision_or_ledger(self):
-        from argos_shadow import _follow
+        from app.argos_shadow import _follow
         summary = self.normal["report"]["accounts"][2]
         first = summary["opportunities"][0]
         step = next(s for s in self.normal["logs"]["C"] if s["at"] == first["at"])

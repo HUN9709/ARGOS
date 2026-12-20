@@ -10,8 +10,8 @@ import unittest
 from unittest.mock import patch
 
 from argos_app import LocalApp
-from argos_gateway import Gateway
-from argos_scope import open_scope
+from app.argos_gateway import Gateway
+from app.argos_scope import open_scope
 
 
 def ticket(**options):

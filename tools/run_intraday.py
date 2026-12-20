@@ -13,10 +13,10 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from argos_app import DEFAULT_PORT, default_database
-from argos_feed import Feed, KST, tape
-from argos_keys import CredentialStore
-from argos_modules import load
-from argos_observation import Observation
+from app.argos_feed import Feed, KST, tape
+from app.argos_keys import CredentialStore
+from app.argos_modules import load
+from app.argos_observation import Observation
 from tools.verify_intraday import existing_profile, verify
 
 

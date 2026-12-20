@@ -6,8 +6,8 @@ import subprocess
 import sys
 import tempfile
 
-from argos_app import BASE, FILES
-from argos_modules import ENTRIES
+from argos_app import BASE, FILES, STUDY_BASE, STUDY_FILES
+from app.argos_modules import ENTRIES
 
 
 def main():
@@ -22,18 +22,22 @@ def main():
     output = parser.parse_args().output.resolve()
     with tempfile.TemporaryDirectory(prefix="argos-package-") as tmp:
         options = [sys.executable, "-B", "-m", "PyInstaller", "--onefile", "--windowed",
-                   "--name", "Argos", "--icon", str(root / "argos.ico"),
-                   "--add-data", str(root / "argos.ico") + ";.",
+                   "--name", "Argos", "--icon", str(root / "app" / "argos.ico"),
+                   "--add-data", str(root / "app" / "argos.ico") + ";app",
                    "--noupx", "--log-level", "WARN", "--hidden-import", "websockets.sync.client",
                    "--specpath", tmp, "--workpath", tmp, "--distpath", str(output)]
         for module in ENTRIES.values():
             options += ["--hidden-import", module]
         for name in FILES:
             options += ["--add-data", str(BASE / name) + ";modules/argos-interface"]
+        for name in STUDY_FILES:
+            options += ["--add-data", str(STUDY_BASE / name) + ";app/study46"]
         env = os.environ.copy()
-        conda_bin = Path(sys.prefix) / "Library" / "bin"
-        if conda_bin.is_dir():
-            env["PATH"] = str(conda_bin) + os.pathsep + env["PATH"]
+        # A venv over Conda uses Python extensions from the base interpreter.
+        for prefix in dict.fromkeys((sys.base_prefix, sys.prefix)):
+            conda_bin = Path(prefix) / "Library" / "bin"
+            if conda_bin.is_dir():
+                env["PATH"] = str(conda_bin) + os.pathsep + env["PATH"]
         subprocess.run(options + [str(root / "argos_app.py")], env=env, cwd=root, check=True)
 
 

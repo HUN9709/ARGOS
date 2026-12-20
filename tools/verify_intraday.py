@@ -11,10 +11,10 @@ import zlib
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from argos_feed_archive import Archive, pack
-from argos_modules import load
-from argos_observe_store import Journal
-from argos_scope import open_scope, policy
+from app.argos_feed_archive import Archive, pack
+from app.argos_modules import load
+from app.argos_observe_store import Journal
+from app.argos_scope import open_scope, policy
 
 
 _BAD = "시세 원본, 마감 순번과 관찰 기록을 대조할 수 없습니다."

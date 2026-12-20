@@ -1,0 +1,75 @@
+<details id="study46-panel">
+  <summary>
+    <strong>4.6 전략 검증</strong>
+    <span class="rp-seal">합성 6거래일 · 주문 권한 없음</span>
+    <span id="study46-status" class="ops-sub">실험 설정 열기</span>
+  </summary>
+  <div class="s46-body">
+    <div class="bar">
+      <h2>검증 조건 사전 등록</h2>
+      <button type="button" id="study46-refresh" disabled>검증 상태 새로고침</button>
+    </div>
+    <p class="ops-note">같은 합성 시세에서 단순 보유, 고정 규칙, 매매 Q, 위험 Q를 비교합니다. 결과는 거래 설정이나 운영 모델에 반영되지 않습니다.</p>
+    <fieldset id="study46-fields" disabled>
+      <legend>체결 조건과 판정 기준</legend>
+      <div class="rp-params">
+        <label>장 종료 정책<select id="study46-policy"><option value="liquidate">당일 청산</option><option value="carry">익일 이월</option></select></label>
+        <label>구독 한도 (종목)<input id="study46-capacity" type="number" min="1" max="6" step="1" value="4" required></label>
+        <label>체결 지연 (ms)<input id="study46-latency_ms" type="number" min="0" max="60000" step="1" value="0" required></label>
+        <label>시장 충격 (bp)<input id="study46-impact_bps" type="number" min="0" max="100" step="1" value="0" required></label>
+      </div>
+      <div class="rp-params">
+        <label>최소 거래 수<input id="study46-min_trades" type="number" min="1" max="1000" step="1" value="1" required></label>
+        <label>최소 거래일 수<input id="study46-min_days" type="number" min="1" max="1000" step="1" value="20" required></label>
+        <label>최소 개선폭 (bp)<input id="study46-min_edge_bps" type="number" min="0" max="1000" step="1" value="0" required></label>
+      </div>
+    </fieldset>
+    <p class="ops-note">훈련 3일 · 검증 1일 · 최종 평가 2일입니다. 1bp는 0.01%p입니다. 이 실험은 최소 거래일을 낮춰도 운영에 반영되지 않습니다.</p>
+    <div class="rp-box" id="study46-frozen" hidden>
+      <div class="bar"><strong>등록한 조건</strong><span class="ops-sub" id="study46-registration"></span></div>
+      <p class="ops-note" id="study46-config"></p>
+    </div>
+    <p class="ops-note" id="study46-hint" role="status"></p>
+    <div class="bar rp-action">
+      <div class="ops-controls">
+        <button type="button" id="study46-register" disabled>조건 등록</button>
+        <button type="button" id="study46-run" class="ops-primary" disabled>전략 검증 실행</button>
+        <button type="button" id="study46-cancel" class="ops-stop" disabled>검증 중지</button>
+      </div>
+      <progress id="study46-progress" aria-label="전략 검증 진행률" max="100" value="0" hidden></progress>
+      <span id="study46-message" class="ops-sub" role="status"></span>
+    </div>
+    <p id="study46-error" class="ops-error" role="alert"></p>
+    <div id="study46-report" hidden>
+      <div class="bar ops-rule">
+        <h2>전략 검증 결과</h2>
+        <button type="button" id="study46-export" disabled>결과 저장 (JSON)</button>
+      </div>
+      <p id="study46-version" class="ops-note"></p>
+      <div class="rp-box" role="status">
+        <strong id="study46-decision"></strong>
+        <p id="study46-reason" class="ops-note"></p>
+        <p class="ops-note">개선폭은 매매 Q와 고정 규칙의 일별 수익률 차이를 시드별로 짝지어 계산합니다. 결합 효과는 같은 수의 대조 종목으로 바꿨을 때 매매 Q의 상대 성과가 얼마나 달라지는지 보여줍니다. 업종별 구성과 투자 비중은 다를 수 있습니다.</p>
+      </div>
+      <dl class="ops-metrics" id="study46-metrics"></dl>
+      <h3 class="ops-rule">선정과 대조 표본</h3>
+      <p class="ops-note">6일 전체의 판단 횟수와 종목 배정 건수입니다. 구독 한도는 대조 표본 추출에 적용합니다. 아래 원장은 최종 2일 동안 기존 전략이 제시한 목표 비중을 재생합니다.</p>
+      <dl class="ops-metrics" id="study46-cohort"></dl>
+      <h3 class="ops-rule">시드별 원장</h3>
+      <div class="scroll" tabindex="0" role="region" aria-label="전략별 체결과 보유 내역">
+        <table aria-label="시드별 원장">
+          <thead><tr><th>전략</th><th>시드</th><th>매수</th><th>매도</th><th>잔량 (주)</th><th>손익 (원)</th><th>비용 (원)</th><th>갭 손익 (원)</th><th>청산 실패</th></tr></thead>
+          <tbody id="study46-ledger"></tbody>
+        </table>
+      </div>
+      <h3 class="ops-rule">거래 비용에 따른 성과</h3>
+      <p class="ops-note">체결 고정은 같은 거래에 다른 비용을 적용합니다. 재학습은 수수료·세금·슬리피지에 따라 Q 정책을 다시 학습합니다. 시장 충격과 지연, 청산 조건은 원장 재생 시 적용합니다. 기본 비용은 1배입니다.</p>
+      <div class="scroll" tabindex="0" role="region" aria-label="체결 고정과 재학습 비교">
+        <table aria-label="거래 비용별 성과">
+          <thead><tr><th>전략</th><th>시드</th><th>방식</th><th>비용</th><th>체결 수</th><th>손익 (원)</th><th>노출 (%)</th></tr></thead>
+          <tbody id="study46-comparison"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</details>

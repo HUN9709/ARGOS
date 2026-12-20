@@ -9,10 +9,10 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-import argos_studio as studio
+from app import argos_studio as studio
 from argos_lab import Lab
-from argos_scope import open_scope
-from argos_training_data import dataset
+from app.argos_scope import open_scope
+from app.argos_training_data import dataset
 if __package__:
     from .test_training_data import TrainingDataTests as _Fixtures
 else:

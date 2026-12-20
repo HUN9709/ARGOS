@@ -12,7 +12,7 @@ from argos_compare import (DEFAULT, SECOND, Selection, policy, providers, source
                            verify_report)
 from argos_replay import (_digest, _serialize, simulate, deterministic, UnsupportedHistory,
                           LEGACY as REPLAY_V1, VERSION as REPLAY_V2)
-from argos_timing import moment, add_timing_options, timing_from_args
+from app.argos_timing import moment, add_timing_options, timing_from_args
 
 
 KST = timezone(timedelta(hours=9))

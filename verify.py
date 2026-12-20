@@ -3,7 +3,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from argos_modules import REPOSITORIES, directory
+from app.argos_modules import REPOSITORIES, directory
 
 
 def main():

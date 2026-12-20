@@ -10,8 +10,8 @@ import argos_research as research
 from argos_compare import DEFAULT, sample_records
 from argos_lab import Lab, LEGACY, _check, verify
 from argos_replay import _digest, _serialize, UnsupportedHistory
-from argos_samples import sample
-from argos_timing import moment, schedule
+from app.argos_samples import sample
+from app.argos_timing import moment, schedule
 
 
 def response(at, seq=None):

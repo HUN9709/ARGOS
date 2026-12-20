@@ -10,11 +10,11 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from argos_feed_archive import Archive, last_trade, result, tape
-from argos_modules import load
-from argos_observe_store import Journal
-from argos_scope import open_scope, policy
-from argos_training_data import BAD, dataset
+from app.argos_feed_archive import Archive, last_trade, result, tape
+from app.argos_modules import load
+from app.argos_observe_store import Journal
+from app.argos_scope import open_scope, policy
+from app.argos_training_data import BAD, dataset
 
 
 ROOT = Path(__file__).resolve().parents[1]

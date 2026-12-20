@@ -11,9 +11,9 @@ import zlib
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from argos_feed_archive import Archive
-from argos_modules import load
-from argos_scope import open_scope, policy
+from app.argos_feed_archive import Archive
+from app.argos_modules import load
+from app.argos_scope import open_scope, policy
 
 
 def derive(db, run_id, interval, *, owner="local", account="default"):

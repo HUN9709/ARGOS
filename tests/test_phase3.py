@@ -16,7 +16,7 @@ from argos_app import LocalApp
 from argos_compare import (Comparisons, DEFAULT, SECOND, SCENARIOS, compare, providers,
                            sample_records, verify_report)
 from argos_research import capture, historical
-from argos_samples import sample
+from app.argos_samples import sample
 
 
 ROOT = Path(__file__).resolve().parents[1]

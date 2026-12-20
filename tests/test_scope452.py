@@ -10,10 +10,10 @@ import unittest
 from unittest.mock import patch
 
 from argos_compare import Comparisons, read_execution as read_comparison
-from argos_engine import Session
+from app.argos_engine import Session
 from argos_lab import Lab, LEGACY
 from argos_replay import _digest, _serialize, read_execution as read_replay, replay
-from argos_scope import open_scope
+from app.argos_scope import open_scope
 
 
 def archive(db, kind):

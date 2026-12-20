@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from argos_diagnostics import verify
 from argos_replay import _serialize
-from argos_shadow import diagnose, providers, SEEDS, STAGES
+from app.argos_shadow import diagnose, providers, SEEDS, STAGES
 
 
 def run():

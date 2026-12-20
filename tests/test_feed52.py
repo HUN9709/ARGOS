@@ -13,10 +13,10 @@ from unittest import TestCase
 from unittest.mock import patch
 import zlib
 
-from argos_engine import Session
-from argos_feed import Capture, Feed, adapter, exposure
-from argos_feed_archive import Archive, BAD, tape
-from argos_scope import open_scope
+from app.argos_engine import Session
+from app.argos_feed import Capture, Feed, adapter, exposure
+from app.argos_feed_archive import Archive, BAD, tape
+from app.argos_scope import open_scope
 
 
 A, B, C, D, E = "005930", "000660", "005380", "035420", "035720"
@@ -342,7 +342,7 @@ class FeedTests(TestCase):
         self.client = Reconnecting()
         def clock():
             return at([0, 310, 920][len(self.client.subscriptions)])
-        with patch("argos_feed.now", clock):
+        with patch("app.argos_feed.now", clock):
             self.send("stream", symbols=[A])
             self.assertTrue(self.client.ready.wait(4))
             self.send("stop")
@@ -354,7 +354,7 @@ class FeedTests(TestCase):
         self.verify(report)
 
     def test_stream_keeps_subscription_across_storage_boundary_and_no_auth_retry(self):
-        with patch("argos_feed_archive.SEGMENT_SIZE", 3), patch("argos_feed.now", return_value=at(301)):
+        with patch("app.argos_feed_archive.SEGMENT_SIZE", 3), patch("app.argos_feed.now", return_value=at(301)):
             self.send("stream", symbols=[A])
             self.assertTrue(self.client.ready.wait(2))
             self.send("stop")
@@ -378,7 +378,7 @@ class FeedTests(TestCase):
             self.client.ready.set()
             stop.wait(5)
 
-        with patch.object(self.client, "stream", idle), patch("argos_feed.now", lambda: clock[0]):
+        with patch.object(self.client, "stream", idle), patch("app.argos_feed.now", lambda: clock[0]):
             self.send("stream", symbols=[A])
             self.assertTrue(self.client.ready.wait(2))
             end = time.monotonic() + 1
@@ -412,7 +412,7 @@ class FeedTests(TestCase):
             if chain:
                 raise sqlite3.OperationalError("private-marker")
             return original(report, events, chain)
-        with patch("argos_feed.now", return_value=at(301)), \
+        with patch("app.argos_feed.now", return_value=at(301)), \
                 patch.object(self.feed.archive, "checkpoint", side_effect=fail_second) as write:
             self.send("stream", symbols=[A])
             state = self.wait(failed=True)
@@ -446,9 +446,9 @@ class FeedTests(TestCase):
                     ready.set()
                     halt.wait(4)
 
-            with self.subTest(cause=cause), patch("argos_feed.RETRY_DELAYS", (0,)), \
-                    patch("argos_feed.wall_seconds", lambda: clock[0] if cause == "sleep" else 1), \
-                    patch("argos_feed.now", lambda: at(clock[0])), patch.object(self.client, "stream", stream):
+            with self.subTest(cause=cause), patch("app.argos_feed.RETRY_DELAYS", (0,)), \
+                    patch("app.argos_feed.wall_seconds", lambda: clock[0] if cause == "sleep" else 1), \
+                    patch("app.argos_feed.now", lambda: at(clock[0])), patch.object(self.client, "stream", stream):
                 self.send("stream", symbols=[A])
                 self.assertTrue(ready.wait(3))
                 live = self.feed.state(self.account)["live"]

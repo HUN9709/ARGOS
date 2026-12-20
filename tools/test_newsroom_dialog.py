@@ -5,8 +5,8 @@ import sys
 
 from verify_phase52_paste import (windows_api, wait_dialog, KEY, SECRET, WM_SETTEXT, ES_PASSWORD,
                                   GWL_STYLE, BM_CLICK, IDOK)
-from argos_newsroom import ModelKey, Newsroom, PAID
-from argos_scope import open_scope
+from app.argos_newsroom import ModelKey, Newsroom, PAID
+from app.argos_scope import open_scope
 
 
 class DisposableKey(ModelKey):
@@ -18,7 +18,7 @@ class DisposableKey(ModelKey):
 
     def paste(self, stop, account):
         # Use the real dialog path with all vault access replaced.
-        from argos_keys import _paste_dialog
+        from app.argos_keys import _paste_dialog
         value = _paste_dialog(stop, account, self._show, service=PAID[self.provider], validate=self.validate)
         if value != self.synthetic:
             raise AssertionError("unexpected dialog input")
