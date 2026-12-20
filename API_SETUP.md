@@ -41,9 +41,13 @@
 
 [키움 공식 코드](https://github.com/Kiwoom-Securities/Kiwoom-REST-API/blob/main/kiwoom/core/errors.py)는 두 오류를 실전·모의 환경 불일치로 분류한다. **모의투자 APP KEY 관리** 탭에서 두 값을 확인하고 **키 붙여넣기**로 교체한다. 실전 서버로 자동 전환하지 않는다. 추가 절차는 [어댑터 안내](modules/argos-data/KIWOOM.md)를 참조한다.
 
-## OpenAI API 준비
+## Windows 뉴스 분석용 AI 등록
 
-현재는 [3단계 연구용 명령](PHASE3_VERIFICATION.md)에서 OpenAI로 실제 공개 사건을 분석할 때만 필요하다. 현재 채팅·기억과 15종목 모의 연구는 유료 API를 호출하지 않는다. 향후 연구 작업에서 외부 전송을 선택하면 [대상·비용·권한 확인](MEMORY.md)을 거친다. 키 등록만으로 다른 공급자에게 자료를 재전송할 수 없다.
+**연구 → 뉴스 분석 → 분석 모델**에서 OpenAI 또는 Anthropic을 선택하고 **Windows에 키 등록**을 누른다. 별도의 마스킹 창에 해당 공급자 키 하나만 입력한다. 키움 모의 키와 AI 키는 서로 다른 곳에 등록한다. **모의 분석**과 공개 RSS 수집에는 AI 키가 필요 없다. [발급 주소와 호출 한도, Ollama 및 수동 결과 가져오기](NEWSROOM.md)를 먼저 확인한다.
+
+## 명령행 연구용 OpenAI API 준비
+
+아래 환경변수는 [3단계 연구용 명령](PHASE3_VERIFICATION.md)에서 OpenAI로 공개 사건을 분석할 때 사용한다. Windows 앱의 뉴스 분석은 별도 등록값을 쓴다. 채팅·기억과 15종목 모의 연구는 유료 API를 호출하지 않는다. [연구 인계와 비용 처리](MEMORY.md)는 뉴스 분석과 독립적이다.
 
 1. OpenAI 개발자 플랫폼에 로그인해 사용할 프로젝트와 [API 결제 설정](https://platform.openai.com/settings/organization/billing/overview)을 확인한다. [ChatGPT와 API 결제 관리](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform)는 분리돼 있다. 유료 호출 전 사용 가능한 잔액·요금과 모델 권한을 확인한다.
 2. [API Keys](https://platform.openai.com/api-keys)에서 해당 프로젝트를 선택하고 **Create new secret key**로 전용 키를 만든다. [키 관리 안내](https://help.openai.com/en/articles/4936850-where-do-i-find-my-openai-api-key)를 참고해 안전하게 보관한다.

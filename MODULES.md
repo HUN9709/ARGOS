@@ -2,7 +2,7 @@
 
 목표는 종목 선정에 쓰는 GPT를 Claude로 바꿔도 SOI 관리자, 매매 판단, 위험 관리, 주문 코드가 그대로 동작하게 하는 것이다. 같은 원칙을 시세 수집, 매매 모델, 장애 진단에도 적용한다.
 
-**[5.4 로컬 사전 개발까지 검증](PHASE54_LOCAL_VERIFICATION.md)**. [모듈 계약](#45단계-모듈-계약)의 실제 공급자와 [키움 모의 장중 수신·주문](PHASE5_PROTOCOL.md)은 이후 검증 범위다.
+**[5.4 로컬 사전 개발](PHASE54_LOCAL_VERIFICATION.md)과 [E~G 통합](PHASE54_EFG.md)을 검증했다.** [모듈 계약](#45단계-모듈-계약)의 실제 AI 추론과 [키움 모의 장중 수신·주문](PHASE5_PROTOCOL.md)은 이후 검증 범위다.
 
 ## 관찰·연구 명령
 
@@ -10,6 +10,8 @@ GET과 POST 모두 로컬 세션을 요구한다. POST는 같은 출처의 JSON�
 
 | 경로 | 허용 범위 | 경계 |
 |---|---|---|
+| [`/newsroom`](NEWSROOM.md) | 합성·공개 RSS 수집, 단일 제목 연결·분석, 수동 응답 검증, 별도 Windows 키 등록·삭제, 세션 지우기 | 제목과 분석은 메모리에만 둔다. 관심 종목 입력은 화면에서 확인한 후 반영한다. 자동 구독과 주문은 없다. |
+| [`/studio`](RL_STUDIO.md) | `train`, `stop`, `select`, `verify`, `rollback`으로 연구 이력을 관리한다. `GET /studio/export?run_id=...`로 원본을 받는다. | 시세 원본 읽기와 별도 연구 테이블 쓰기만 허용한다. 거래용 정책을 교체하지 않는다. |
 | `/observation` | 최근 기록, 사건, 잠금과 작업 상태. 조회 시 `?run_id=`로 기록 선택. `demo`는 정상·단절, `inspect`는 종료된 v2, `verify`는 시세·판단 대조, `stop`은 중지 | 시세 저장 순번과 시작 계좌를 고정하며 과거 입력을 실수신으로 인정하지 않는다. |
 | `/observation`의 `rehearse` | `normal`, `reject`, `unknown`, `blocked` 중 하나만 지정 | 매번 새로운 합성 입력과 독립된 연습 계좌에서 실행한다. 재생 시 연습 주문을 반복하지 않는다. |
 | `/memory` | `chat`, `settings`, `summarize`, `forget`, `delete`, `clear`와 `research`, `resume`, `stop` | 모의 연구와 대화 전용. 거래, 한도 해제, 운영 관심 종목 변경을 허용하지 않는다. |

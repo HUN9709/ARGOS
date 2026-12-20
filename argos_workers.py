@@ -40,6 +40,9 @@ def _compute(kind, payload, emit):
     if kind == "lab":
         from argos_experiment import experiment
         return experiment(progress=emit, **payload)
+    if kind == "studio":
+        from argos_studio import train
+        return train(payload, emit)
     if kind == "shadow":
         from argos_shadow import diagnose
         return diagnose(**payload)

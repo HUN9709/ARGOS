@@ -29,7 +29,8 @@ _TABLES = dict(ledger="account positions orders fills movements daily",
                observation="profile decisions used notices", memory="profile turns summaries analysis",
                work="marker jobs attempts targets disabled", shadow="runs", lab="runs failures",
                replay="runs", models="revisions")
-_OPTIONAL = dict(ledger="paper_config paper_activity", replay="executions", models="previews", feed="segments")
+_OPTIONAL = dict(ledger="paper_config paper_activity", replay="executions", models="previews", feed="segments",
+                 lab="studio_models studio_log")
 _MESSAGES = {
     "temporary": "메모리 계좌는 백업하지 않습니다.",
     "disabled": "이번 실행의 종료 시 자동 백업이 꺼져 있습니다.",

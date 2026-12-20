@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @contextmanager
-def isolated_app(binary, browser, *, profile_args=()):
+def isolated_app(binary, browser, *, profile_args=(), start_dashboard=False):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -45,6 +45,8 @@ def isolated_app(binary, browser, *, profile_args=()):
                 time.sleep(.1)
         page.goto(url)
         expect(page.locator("#link")).to_have_class("connected")
+        if not start_dashboard and page.locator('#show-paper[aria-pressed="false"]').count():
+            page.locator('#show-paper').click()
         yield page
         command(page, "[data-action=exit]")
         assert proc.wait(timeout=10) == 0

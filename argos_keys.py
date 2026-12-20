@@ -68,7 +68,7 @@ def _validate(key, secret):
     return key, secret
 
 
-def _paste_template(account):
+def _paste_template(account, *, service=None):
     """Standard Win32 dialog template in dialog units, scaled with the system font."""
     static, edit, button = 0x82, 0x81, 0x80
     tab, password, edge = 0x10000, 0x20 | 0x80, 0x200
@@ -86,13 +86,27 @@ def _paste_template(account):
         (button, 2, tab, 0, 250, 165, 58, 18, "취소"),
     ]
 
+    caption = "ARGOS · 키움 모의투자 키 등록"
+    if service:
+        caption = f"ARGOS · {service} API 키 등록"
+        controls = [
+            (static, 104, 0, 0, 12, 10, 296, 13, f"기업 뉴스 연구 전용   ·   프로필   {account}"),
+            (static, 105, 0, 0, 12, 27, 296, 25,
+             f"{service} 콘솔에서 발급한 API 키 하나를 붙여넣으세요.\r\n증권사 키, 계좌 정보, 로그인 비밀번호는 입력하지 마세요."),
+            (static, 106, 0, 0, 12, 59, 296, 11, service + " API Key"),
+            (edit, 101, tab | password, edge, 12, 72, 296, 17, ""),
+            (static, 103, 0, 0, 12, 104, 296, 45,
+             "Windows 자격 증명 관리자에 저장합니다. 등록 시에는 외부 요청이 없습니다. 분석 실행 시 비용이 발생할 수 있습니다."),
+            *controls[-2:],
+        ]
+
     def wide(s):
         return (s + "\0").encode("utf-16-le")
 
     # WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_CENTER | DS_MODALFRAME | DS_SETFONT
     # WS_EX_APPWINDOW gives this unowned dialog a taskbar entry of its own.
     data = bytearray(struct.pack("<IIHhhhhHH", 0x80C808C0, 0x40000, len(controls), 0, 0, 320, 194, 0, 0))
-    data += wide("ARGOS · 키움 모의투자 키 등록") + struct.pack("<H", 10) + wide("맑은 고딕")
+    data += wide(caption) + struct.pack("<H", 10) + wide("맑은 고딕")
     for kind, cid, style, ex, x, y, width, height, label in controls:
         data += bytes(-len(data) % 4)  # Each DLGITEMTEMPLATE starts on a DWORD boundary.
         data += struct.pack("<IIhhhhHHH", 0x50000000 | style, ex, x, y, width, height, cid, 0xffff, kind)
@@ -131,7 +145,7 @@ def _present_dialog(user, hwnd):
     user.SetForegroundWindow(hwnd)
 
 
-def _paste_dialog(stop, account, show):
+def _paste_dialog(stop, account, show, *, service=None, validate=_validate):
     """Only the local application sees the values. Windows handles Ctrl+V in the focused edit."""
     user = ct.WinDLL("user32", use_last_error=True)
     module = ct.WinDLL("kernel32").GetModuleHandleW
@@ -148,10 +162,11 @@ def _paste_dialog(stop, account, show):
     user.SetDlgItemTextW.argtypes = [wt.HWND, ct.c_int, wt.LPCWSTR]
     user.SetWindowPos.argtypes = [wt.HWND, wt.HWND, ct.c_int, ct.c_int, ct.c_int, ct.c_int, wt.UINT]
     result = []
+    fields = (101,) if service else (101, 102)
     raised_until = 0.0
 
     def finish(hwnd, code):
-        for field in (101, 102):
+        for field in fields:
             user.SetDlgItemTextW(hwnd, field, "")
         user.EndDialog(hwnd, code)
         return 1
@@ -164,7 +179,7 @@ def _paste_dialog(stop, account, show):
                 if not user.SetTimer(hwnd, 1, 100, None):
                     return finish(hwnd, -1)
                 show.set()  # Present after the dialog manager has finished positioning the window.
-                for field in (101, 102):
+                for field in fields:
                     # Keep overlong inputs invalid instead of truncating to the maximum valid size.
                     user.SendDlgItemMessageW(hwnd, field, 0xC5, 2048, 0)
                 return 1
@@ -182,13 +197,14 @@ def _paste_dialog(stop, account, show):
                 raised_until = 0.0
                 user.SetWindowPos(hwnd, -2, 0, 0, 0, 0, 0x13)  # HWND_NOTOPMOST, no activation
             if command == 1:
-                buffers = [ct.create_unicode_buffer(2049) for _ in range(2)]
+                buffers = [ct.create_unicode_buffer(2049) for _ in fields]
                 try:
-                    for field, buf in zip((101, 102), buffers):
+                    for field, buf in zip(fields, buffers):
                         user.GetDlgItemTextW(hwnd, field, buf, len(buf))
-                    result.append(_validate(*(buf.value.strip() for buf in buffers)))
+                    result.append(validate(*(buf.value.strip() for buf in buffers)))
                 except KeyErrorLocal:
-                    user.SetDlgItemTextW(hwnd, 103, "App Key와 App Secret을 확인하세요. 서로 다른 두 값을 각각 입력해 주세요.")
+                    user.SetDlgItemTextW(hwnd, 103, f"{service} 전용 API 키 형식을 확인하세요." if service else
+                                          "App Key와 App Secret을 확인하세요. 서로 다른 두 값을 각각 입력해 주세요.")
                     return 1
                 finally:
                     for buf in buffers:
@@ -199,7 +215,7 @@ def _paste_dialog(stop, account, show):
             # Do not let ctypes print exceptions from a native callback.
             return finish(hwnd, -1)
 
-    code = user.DialogBoxIndirectParamW(module(None), _paste_template(account), None, dialog, 0)
+    code = user.DialogBoxIndirectParamW(module(None), _paste_template(account, service=service), None, dialog, 0)
     if code == -1:
         raise KeyErrorLocal("Windows 키 등록 창을 열 수 없습니다.")
     if code != 1 or not result:

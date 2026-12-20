@@ -32,13 +32,17 @@ from argos_observation import Observation
 from argos_workers import cancel_computation
 import argos_watchdog as watchdog
 from argos_export import Export
+from argos_newsroom import Newsroom
+from argos_studio import Studio
 
 
 BASE = directory("interface")
 FILES = ("index.html", "app.css", "app.js", "dashboard.html", "recipes.js", "studio.js", "studio.css",
          "replay.js", "replay.css", "compare.js", "compare.css", "lab.js", "lab.css",
          "shadow.js", "shadow.css", "broker.js", "broker.css", "feed.js", "feed.css",
-         "operations.js", "operations.css", "memory.js")
+         "operations.js", "operations.css", "memory.js", "newsroom.html", "studio-panel.html",
+         "research-panels.js", "research-panels.css")
+FRAGMENTS = {b"<!--ARGOS_NEWSROOM-->":"newsroom.html", b"<!--ARGOS_STUDIO-->":"studio-panel.html"}
 TYPES = {".css": "text/css", ".html": "text/html", ".js": "text/javascript"}
 DEFAULT_PORT = 47831
 
@@ -75,6 +79,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Host") != self.server.host:
             return self.reply(403, {})
         route, _, query = self.path.partition("?")
+        if route in ("/newsroom", "/studio", "/studio/export"):
+            return self.research(route)
         if self.path == "/operations":
             if not self.authorized("paper", "read"):
                 return self.reply(403, {})
@@ -126,6 +132,11 @@ class Handler(BaseHTTPRequestHandler):
         file = BASE / name
         content = file.read_bytes()
         if name == "index.html":
+            for tag, fragment in FRAGMENTS.items():
+                content = content.replace(tag, (BASE / fragment).read_bytes())
+            content = content.replace(b"<!--ARGOS_EXTRA_HEAD-->",
+                                      b'<link rel="stylesheet" href="research-panels.css">'
+                                      b'<script src="research-panels.js" defer></script>')
             content = content.replace(b'content="offline"', b'content="' + self.server.token.encode() + b'"')
         elif name == "dashboard.html":
             # Offer a same-origin shortcut without giving the example dashboard a session token.
@@ -133,6 +144,8 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200, content, TYPES[file.suffix])
 
     def do_POST(self):
+        if self.path in ("/newsroom", "/studio"):
+            return self.research(self.path)
         if self.path == "/training":
             return self.training()
         if self.path in ("/memory", "/observation"):
@@ -171,6 +184,46 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError as exc:
             return self.reply(409, dict(error=str(exc), state=app.state()))
         self.reply(200, result)
+
+    def research(self, route):
+        post = self.command == "POST"
+        if (not self.authorized("research", "experiment" if post else "read")
+                or post and (self.headers.get("Origin") != self.server.url
+                             or self.headers.get("Content-Type") != "application/json")):
+            return self.reply(403, {})
+        worker = self.server.newsroom if route == "/newsroom" else self.server.studio
+        if route == "/studio/export":
+            match = re.fullmatch(r"/studio/export\?run_id=([a-f0-9]{32})", self.path)
+            if not match:
+                return self.reply(400, {})
+        elif self.path != route:
+            return self.reply(400, {})
+        if post:
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= 16384:
+                    raise ValueError
+                body = json.loads(self.rfile.read(size), object_pairs_hook=unique_fields,
+                                  parse_constant=reject_constant)
+                if type(body) is not dict:
+                    raise ValueError
+            except (ValueError, RecursionError):
+                return self.reply(400, dict(error="연구 요청 항목을 확인하세요."))
+        self.server.last = time.monotonic()
+        try:
+            if route == "/studio/export":
+                return self.reply(200, worker.export(match[1]))
+            result = worker.command(body) if post else worker.state()
+            if result.get("order_enabled") is not False:
+                raise ValueError
+            return self.reply(202 if post and result["busy"] else 200, result)
+        except ValueError as exc:
+            message = str(exc)
+            if not re.fullmatch(r"[가-힣0-9 ,·.()~]{1,130}", message):
+                message = "연구 설정과 최신 상태를 확인하세요. 요청은 재전송되지 않았습니다."
+            return self.reply(409, dict(error=message))
+        except (sqlite3.Error, OSError, KeyError, IndexError, TypeError, OverflowError, zlib.error):
+            return self.reply(503, dict(error="연구 기록과 연결 상태를 확인하세요."))
 
     def training(self):
         post = self.command == "POST"
@@ -409,6 +462,10 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(503, dict(error="계좌 저장소를 확인할 수 없어 거래를 중지했습니다."))
 
 
+def reject_constant(value):
+    raise ValueError
+
+
 def unique_fields(items):
     obj = dict(items)
     if len(obj) != len(items):
@@ -440,6 +497,8 @@ class LocalApp(HTTPServer):
                 self.app.interrupt = self.guard
                 channel.send(("profile", str(self.db), self.scope.scope_id))
             self.export = Export(self.scope, self.app.account["account_id"])
+            self.newsroom = Newsroom(self.scope, self.app.account["account_id"])
+            self.studio = Studio(self.scope, self.app.account["account_id"])
             self.gateway = Gateway(self.scope, self.app.account["account_id"], self.app.interrupt)
             self.feed = Feed(self.scope, self.app.account["account_id"])
             self.comparisons = Comparisons(self.db)
@@ -449,7 +508,7 @@ class LocalApp(HTTPServer):
             self.observation = Observation(self.scope, self.app.account["account_id"], self.feed)
             self.feed.observer = self.observation
             self.observation.research_active = lambda: any(
-                worker.thread and worker.thread.is_alive() for worker in (self.lab, self.diagnostics))
+                worker.thread and worker.thread.is_alive() for worker in (self.lab, self.diagnostics, self.studio))
         except BaseException:
             self.server_close()
             raise
@@ -458,6 +517,7 @@ class LocalApp(HTTPServer):
         return dict(self.app.account, fee_bps=self.app.fee_bps, tax_bps=self.app.tax_bps, locked=self.app.locked)
 
     def server_close(self):
+        self.close_research()
         if hasattr(self, "export"):
             self.export.close()
         if hasattr(self, "observation"):
@@ -465,6 +525,13 @@ class LocalApp(HTTPServer):
         if hasattr(self, "memory"):
             self.memory.close()
         super().server_close()
+
+    def close_research(self):
+        if not getattr(self, "research_closed", False):
+            for name in ("newsroom", "studio"):
+                if hasattr(self, name):
+                    getattr(self, name).close()
+            self.research_closed = True
 
     def get_request(self):
         conn, addr = super().get_request()
@@ -560,6 +627,7 @@ class LocalApp(HTTPServer):
             if channel:
                 channel.send(("closing",))
         finally:
+            self.close_research()
             self.export.close()
             self.observation.stop()
             cancel_computation(self.lab.thread)
@@ -576,7 +644,8 @@ class LocalApp(HTTPServer):
             self.diagnostics.close()
         if self.auto_backup:
             from argos_backup import automatic
-            workers = (self.feed.thread, self.observation.thread, self.export.thread)
+            workers = (self.feed.thread, self.observation.thread, self.export.thread, self.studio.thread,
+                       getattr(self.newsroom, "thread", None))
             result = (dict(status="failed") if any(t and t.is_alive() for t in workers)
                       else automatic(self.scope))
             if channel:
