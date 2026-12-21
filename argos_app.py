@@ -1,4 +1,4 @@
-"""Local Windows launcher. No external orders."""
+"""Local Windows launcher. Optional, explicitly scoped Kiwoom mock acceptance run."""
 if __name__ == "__main__":
     import multiprocessing
     multiprocessing.freeze_support()
@@ -37,6 +37,7 @@ from app.argos_studio import Studio
 from app.argos_study46 import Study
 from app.argos_registry import Registry
 from app.argos_history import History
+from app.argos_mock_balance import Balance
 
 
 BASE = directory("interface")
@@ -89,6 +90,10 @@ class Handler(BaseHTTPRequestHandler):
         route, _, query = self.path.partition("?")
         if route in RESEARCH or route in EXPORTS:
             return self.research(route)
+        if self.path == "/mock54":
+            if not self.authorized("paper", "read"):
+                return self.reply(403, {})
+            return self.reply(200, self.server.mock_balance.state())
         if self.path == "/operations":
             if not self.authorized("paper", "read"):
                 return self.reply(403, {})
@@ -106,7 +111,10 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/scope":
             if not self.authorized("paper","read"):
                 return self.reply(403, {})
-            return self.reply(200, self.server.scope.public())
+            info = self.server.scope.public()
+            if self.server.mock54:
+                info["mock54"] = True
+            return self.reply(200, info)
         if route in ("/shadow", "/shadow/export"):
             return self.diagnostics()
         if route in ("/lab", "/lab/export"):
@@ -165,6 +173,24 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200, content, TYPES[file.suffix])
 
     def do_POST(self):
+        if self.server.mock54 and self.path != "/observation":
+            # The only browser control during acceptance is stopping observation.
+            return self.reply(403, {})
+        if self.path == "/mock54/balance":
+            if (not self.authorized("feed", "collect") or not self.authorized("paper", "read")
+                    or self.headers.get("Origin") != self.server.url
+                    or self.headers.get("Content-Type") != "application/json"
+                    or str(self.server.db) != str(default_database())):
+                return self.reply(403, {})
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if (not 0 < size <= 96 or json.loads(self.rfile.read(size), object_pairs_hook=unique_fields)
+                        != {"action": "refresh"}):
+                    return self.reply(400, {})
+                self.server.mock_balance.refresh()
+                return self.reply(202, self.server.mock_balance.state())
+            except (ValueError, TypeError, OSError, RuntimeError):
+                return self.reply(409, {})
         if self.path in RESEARCH:
             return self.research(self.path)
         if self.path == "/training":
@@ -313,6 +339,10 @@ class Handler(BaseHTTPRequestHandler):
             observer = self.server.observation
             if not post:
                 return self.reply(200, observer.state(query[1]))
+            if self.server.mock54:
+                if not isinstance(body, dict) or body.get("action") != "stop":
+                    return self.reply(403, {})
+                self.server.mock54.stop.set()
             result = observer.command(self.server.account_view(), body)
             return self.reply(202 if result["busy"] else 200, result)
         except ValueError as exc:
@@ -348,6 +378,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, feed.state(account, query[1]))
             try:
                 state = feed.command(account, body)
+                if body["action"] in ("paste", "register", "delete"):
+                    self.server.mock_balance.reset()
             except ValueError as error:
                 return self.reply(409, dict(error=str(error), state=feed.state(account)))
             return self.reply(202 if state["busy"] else 200, state)
@@ -513,6 +545,7 @@ class LocalApp(HTTPServer):
         self.last = time.monotonic()
         self.actions = SimpleQueue()
         self.tray = None
+        self.mock54 = None
         try:
             self.scope = open_scope(db, owner=owner, account=account)
             self.db = self.scope.db
@@ -529,6 +562,7 @@ class LocalApp(HTTPServer):
             self.forward = Registry(self.studio)
             self.gateway = Gateway(self.scope, self.app.account["account_id"], self.app.interrupt)
             self.feed = Feed(self.scope, self.app.account["account_id"])
+            self.mock_balance = Balance(self.scope, self.app.account["account_id"], self.feed)
             self.history = History(self.studio, self.feed)
             self.forward.history_source = self.history
             self.comparisons = Comparisons(self.db)
@@ -545,10 +579,14 @@ class LocalApp(HTTPServer):
             raise
 
     def account_view(self):
+        if self.mock54 and self.mock54.account is not None:
+            return self.mock54.account
         return dict(self.app.account, fee_bps=self.app.fee_bps, tax_bps=self.app.tax_bps, locked=self.app.locked)
 
     def server_close(self):
         self.close_research()
+        if hasattr(self, "mock_balance"):
+            self.mock_balance.close()
         if hasattr(self, "export"):
             self.export.close()
         if hasattr(self, "observation"):
@@ -577,6 +615,8 @@ class LocalApp(HTTPServer):
         # Tray callbacks run on the Win32 thread. Never hand it a DB connection.
         if action in ("pause", "exit"):
             self.app.interrupt.set()
+            if self.mock54:
+                self.mock54.stop.set()
         self.actions.put(action)
 
     def _process_tray(self):
@@ -620,6 +660,8 @@ class LocalApp(HTTPServer):
         channel = self.guard.channel
         try:
             if tray and not self._start_tray():
+                if self.mock54:
+                    return
                 browser = True  # A tray-only start must never leave the user locked out.
             if browser:
                 webbrowser.open(self.url)
@@ -651,13 +693,18 @@ class LocalApp(HTTPServer):
                     self.gateway.tick()
                 except sqlite3.Error:
                     self.gateway.stop()
-                self.feed.sync(self.app.account)
+                if self.mock54 and self.mock54.thread.ident is None and not self.mock54.stop.is_set():
+                    self.mock54.launch()
+                self.feed.sync(self.account_view() if self.mock54 else self.app.account)
                 if self.tray:
-                    self.tray.set_status(self.app.modes.can_trade("paper") or self.gateway.enabled)
+                    self.tray.set_status(self.app.modes.can_trade("paper") or self.gateway.enabled
+                                         or bool(self.mock54 and self.mock54.enabled()))
                 self.handle_request()
             if channel:
                 channel.send(("closing",))
         finally:
+            if self.mock54:
+                self.mock54.close()
             self.close_research()
             self.export.close()
             self.observation.stop()
@@ -709,6 +756,7 @@ def main():
     parser.add_argument("--port", type=int)
     parser.add_argument("--no-auto-backup", action="store_true", help="Skip the clean shutdown snapshot.")
     parser.add_argument("--watchdog", action="store_true", help="Also supervise headless or browser-only runs.")
+    parser.add_argument("--mock54", help="One supervised Windows mock acceptance session. No auto-resume.")
     parser.add_argument("--owner", default="local", help="Local profile alias. Not a login or key.")
     parser.add_argument("--account", default="default", help="Paper account alias, not a broker account number.")
     parser.add_argument("--db", default=default_database(),
@@ -719,9 +767,16 @@ def main():
     if args.port is None:
         args.port = DEFAULT_PORT if (args.owner, args.account) == ("local", "default") else 0
     tray = sys.platform == "win32" and not (args.headless or args.no_tray)
+    if args.mock54 is not None:
+        from app.argos_mock54 import APPROVAL, now, window
+        if (not tray or not args.tray or not default_profile or args.port != DEFAULT_PORT
+                or not default_database().is_file()
+                or args.mock54 not in ("inspect", "reconcile", APPROVAL)
+                or (args.mock54 == APPROVAL and not window(now()))):
+            parser.error("Invalid mock acceptance scope")
     config = dict(port=args.port, db=args.db, owner=args.owner, account=args.account, tray=tray,
                   headless=args.headless, browser=not args.headless and not (tray and args.tray),
-                  default_profile=default_profile, auto_backup=not args.no_auto_backup)
+                  default_profile=default_profile, auto_backup=not args.no_auto_backup, mock54=args.mock54)
     if tray or args.watchdog:
         raise SystemExit(watchdog.supervise(watchdog.launch, config))
     serve(config)
@@ -729,12 +784,17 @@ def main():
 
 def serve(config, channel=None, restart=0):
     tray = config["tray"]
+    if config.get("mock54") and (restart or not channel):
+        return
     try:
         with LocalApp(config["port"], config["db"], owner=config["owner"], account=config["account"],
                       channel=channel, restart=restart, auto_backup=config["auto_backup"]) as server:
+            if config.get("mock54"):
+                from app.argos_mock54 import Exercise
+                server.mock54 = Exercise(server, config["mock54"])
             server.run(config["browser"] and not (restart and tray), tray=tray)
     except (OSError, sqlite3.Error, ValueError) as exc:
-        if config["headless"] or sys.platform != "win32" or restart or channel and "server" in locals():
+        if config.get("mock54") or config["headless"] or sys.platform != "win32" or restart or channel and "server" in locals():
             raise
         if (tray and config["default_profile"] and config["port"] == DEFAULT_PORT and getattr(exc, "winerror", None) == 10048
                 and show_existing(not config["browser"])):

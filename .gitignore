@@ -4,6 +4,8 @@ __pycache__/
 .venv/
 .argos-backups/
 .argos-health/
+.argos-mock54/
+.codex-remote-attachments/
 argos-training-*.json
 argos-studio-*.json
 argos-study46-*.json

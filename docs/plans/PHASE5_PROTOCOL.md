@@ -1,6 +1,6 @@
 # ARGOS 5단계 · 증권사 모의 연동 검증 계획
 
-**[5.1 로컬 검증 완료](../verification/PHASE51_VERIFICATION.md) · [5.2 키움 모의 서버 연결 확인](../verification/PHASE52_VERIFICATION.md) · [5.2.1~5.2.2 로컬 검증 완료](../verification/PHASE522_VERIFICATION.md) · [5.3~5.4 로컬 검증](../verification/PHASE54_LOCAL_VERIFICATION.md) · 다음 작업 5.2.3 장중 검증** · [개발 순서](DEVELOPMENT_PLAN.md) · [증권사 계약](../guide/BROKER.md) · [인증 준비](../guide/API_SETUP.md) · [장애 대응](../guide/OPS.md)
+**[5.1 로컬 검증 완료](../verification/PHASE51_VERIFICATION.md) · [5.2 키움 모의 서버 연결 확인](../verification/PHASE52_VERIFICATION.md) · [5.2.1~5.2.2 로컬 검증 완료](../verification/PHASE522_VERIFICATION.md) · [5.3~5.4 로컬 검증](../verification/PHASE54_LOCAL_VERIFICATION.md) · [5.2.3·5.3.1 장중 통과](../verification/PHASE52_VERIFICATION.md#장중-실수신과-무주문-판단) · [5.3.2 통과](../verification/PHASE532_VERIFICATION.md) · [4.5.5 거래 안전 통과](../verification/PHASE455_RETEST.md) · [5.4 모의 서버 통과](../verification/PHASE54_KIWOOM.md)** · [개발 순서](DEVELOPMENT_PLAN.md) · [증권사 계약](../guide/BROKER.md) · [인증 준비](../guide/API_SETUP.md) · [장애 대응](../guide/OPS.md)
 
 목표는 **같은 5분봉 규칙**을 재생, 실시간 관찰, 모의 주문에 차례로 연결해 한 판단이 어떻게 처리됐는지 확인하는 것이다. 시세 입력과 주문 전송 대상을 바꾸어도 전략, 자산 배분과 위험 검사 규칙은 유지한다. 실계좌는 사용하지 않는다.
 
@@ -82,6 +82,8 @@
 
 ### 5.3.2 운영 화면과 작업 격리
 
+**[2026-12-21 검증 통과](../verification/PHASE532_VERIFICATION.md)**　기본 트레이 앱에서 키움 모의 장중 시세로 수집·학습·중지·재시작을 확인했다. 강제 종료와 오류 주입은 임시 프로필에서 수행했다. 실시간 종일 부하와 외부 주문은 포함하지 않는다.
+
 [설정 이전](../guide/BROKER.md#증권사-설정과-연결-상태-도입-계획)과 [작업 격리](../guide/OPS.md#53-관찰과-작업-격리-계획)는 관찰 경로에 연결해 검증한다. 화면과 학습 기능을 분리해도 `Argos.exe` 하나로 시작한다.
 
 - 기존 모의 키 재입력 없이 등록 상태를 복원한다. 대시보드에서 환경·인증·구독·마지막 수신과 주문 잠금을 확인하고 매매 화면에서 개별 판단 사유까지 따라갈 수 있어야 한다. 실전 키 입력과 주문은 계속 잠근다.
@@ -106,6 +108,8 @@
 시점별 후보 수, 판단 보류율, 응답 지연·실패, 회전율과 최대 낙폭을 함께 기록한다. 거래 비용과 모델 비용을 각각 표시하고 중복 차감하지 않는다. 비용이 미확정이면 0원으로 가정하지 않는다. 추가 평가에는 주문 권한이 없다.
 
 ## 5.4 키움 모의 주문과 계좌 대조
+
+**[2026-12-21 실연결 결과](../verification/PHASE54_KIWOOM.md)**　키움 모의 계좌 전용 주문 경로와 독립 원장을 구현했다. 모의 계좌에서 거절을 확인하면 접수와 체결 이력, 미체결, 보유, 주문 가능액과 결제 예정 현금을 대조한다. 일치하지 않거나 접수 여부를 모르면 예약을 유지한다. 거절만으로 성공 경로를 통과 처리하지 않는다. 일반 국내주식 모의 계좌에서는 승인된 매수 1주 체결, 다른 1주의 정정과 취소를 확인했다. 체결 번호 필드 해석을 보완한 뒤 기존 주문을 조회하여 비용, 예약, 보유 및 잔고를 대조했고 재시작 후 같은 판단을 재현했다.
 
 **로컬 사전 개발** 매매 관찰에서 새 합성 입력을 생성하고 [연습 계좌](https://github.com/HUN9709/argos-trading/blob/a9b592e6971c2494a436b207cb6280efe8e35183/rehearsal.py)와 [키움 규격 로컬 시험](https://github.com/HUN9709/argos-trading/blob/a9b592e6971c2494a436b207cb6280efe8e35183/kiwoom_orders.py)으로 정상·거절·응답 유실·차단을 확인한다. 기록 재생은 판단을 다시 계산하고 기존 체결 결과는 조회만 한다. [병행 작업 A~D](../verification/PHASE54_ABCD.md)는 실제 증권사 주문과 계좌 대조를 포함하지 않는다.
 
