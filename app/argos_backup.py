@@ -28,7 +28,8 @@ _TABLES = dict(ledger="account positions orders fills movements daily",
                gateway="exercise", feed="feed_scope runs batches",
                observation="profile decisions used notices", memory="profile turns summaries analysis",
                work="marker jobs attempts targets disabled", shadow="runs", lab="runs failures",
-               replay="runs", models="revisions")
+               replay="runs", models="revisions", us="profile candles", context="profile series",
+               instances="workspace", depth="catalog", rl="rl_state rl_inputs rl_weights")
 _OPTIONAL = dict(ledger="paper_config paper_activity", replay="executions", models="previews", feed="segments",
                  lab="studio_models studio_log study46_log forward_log history_datasets history_chunks "
                      "history_bulk_jobs history_bulk_rows")
@@ -166,7 +167,22 @@ def _validate(scope, paths):
             if named and kind != "shadow":
                 _require(db.execute("SELECT namespace,ledger_id,kind FROM argos_archive").fetchall()
                          == [(research, ledger_id, _KINDS[kind])])
-            if kind in ("feed", "observation"):
+            if kind == "rl":
+                from app.argos_rl_store import verify_journal
+                verify_journal(db, scope, ledger_id)
+            elif kind == "depth":
+                from app.argos_storage import verify_catalog
+                verify_catalog(db, scope, ledger_id)
+            elif kind == "instances":
+                from app.argos_instance_store import verify_workspace
+                verify_workspace(db, scope, ledger_id)
+            elif kind == "context":
+                from app.argos_context_store import verify_archive
+                verify_archive(db,scope,ledger_id)
+            elif kind == "us":
+                from app.argos_us_store import verify_us
+                verify_us(db, scope, ledger_id)
+            elif kind in ("feed", "observation"):
                 binding = policy.fingerprint(kind + ".v1", scope.context(kind).namespace("history"), ledger_id)
                 table = "feed_scope" if kind == "feed" else "profile"
                 _require(db.execute(f"SELECT binding FROM {table}").fetchall() == [(binding,)])

@@ -90,9 +90,9 @@ def result(page, phase, registration):
 
 def details(page, report):
     contents = set()
-    expect(page.locator("#fw-tabs button")).to_have_count(5)
-    rows = dict(diagnosis=[6,3], risk=[6,18], folds=[2], trace=[len(report["trace"])], returns=[15])
-    for name in ("diagnosis", "risk", "folds", "trace", "returns"):
+    rows = dict(benchmark=[6], diagnosis=[6,3], risk=[6,18], folds=[2], trace=[len(report["trace"])], returns=[15])
+    expect(page.locator("#fw-tabs button")).to_have_count(len(rows))
+    for name in rows:
         tab = page.locator(f'#fw-tabs button[data-fw-view="{name}"]')
         tab.click()
         expect(tab).to_have_attribute("aria-pressed", "true")
@@ -103,10 +103,14 @@ def details(page, report):
         expect(tables).to_have_count(len(rows[name]))
         for i, length in enumerate(rows[name]):
             expect(tables.nth(i).locator("tbody tr")).to_have_count(length)
+        if name == "benchmark":
+            expect(detail).to_contain_text("합성 시세")
+            expect(detail).to_contain_text("현금 (무이자)")
+            expect(detail).not_to_contain_text("키움 모의")
         if name == "diagnosis":
             expect(tables.last.locator("tbody td:nth-child(2)")).to_have_text(["2", "0", "0"])
         layout(page)
-    assert len(contents) == 5 and "" not in contents
+    assert len(contents) == len(rows) and "" not in contents
 
 
 def export(page, report):
@@ -150,7 +154,7 @@ def run(binary, edge, screenshot, long_test=False):
             page.locator("#fw-panel").screenshot(path=screenshot)
         export(page, walk)
         check_session(page, requests, paper)
-        print("PASS preregistration, edit lock, five tabs at five widths and G diagnosis", flush=True)
+        print("PASS preregistration, edit lock, six tabs at five widths and G diagnosis", flush=True)
 
     with isolated_app(binary, edge, start_dashboard=True) as page:
         requests = enter(page)

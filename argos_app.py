@@ -36,8 +36,13 @@ from app.argos_newsroom import Newsroom
 from app.argos_studio import Studio
 from app.argos_study46 import Study
 from app.argos_registry import Registry
+from app.argos_rl import ResearchQueue, Conflict as RLConflict, RequestError as RLRequestError
 from app.argos_history import History
 from app.argos_mock_balance import Balance
+from app.argos_us import USDesk, Conflict as USConflict
+from app.argos_context import MarketContext, Busy as ContextBusy
+from app.argos_depth import Depth, Conflict as DepthConflict
+from app.argos_instances import Instances, Conflict as InstanceConflict
 
 
 BASE = directory("interface")
@@ -49,9 +54,10 @@ EXPORTS = ("/studio/export", "/study46/export", "/forward/export", "/history/exp
 FILES = ("index.html", "app.css", "app.js", "dashboard.html", "recipes.js", "studio.js", "studio.css",
          "replay.js", "replay.css", "compare.js", "compare.css", "lab.js", "lab.css",
          "shadow.js", "shadow.css", "broker.js", "broker.css", "feed.js", "feed.css",
-         "operations.js", "operations.css", "memory.js", "newsroom.html", "studio-panel.html",
-         "research-panels.js", "research-panels.css")
-FRAGMENTS = {b"<!--ARGOS_NEWSROOM-->":"newsroom.html", b"<!--ARGOS_STUDIO-->":"studio-panel.html"}
+         "operations.js", "operations.css", "us.js", "context.js", "memory.js", "newsroom.html", "studio-panel.html",
+         "research-panels.js", "research-panels.css", "instances-panel.html", "instances.js", "instances.css",
+         "depth-panel.html", "depth.js", "depth.css", "rl-panel.html", "rl.js", "rl.css")
+FRAGMENTS = {b"<!--ARGOS_RL-->":"rl-panel.html", b"<!--ARGOS_DEPTH-->":"depth-panel.html", b"<!--ARGOS_INSTANCES-->":"instances-panel.html", b"<!--ARGOS_NEWSROOM-->":"newsroom.html", b"<!--ARGOS_STUDIO-->":"studio-panel.html"}
 TYPES = {".css": "text/css", ".html": "text/html", ".js": "text/javascript"}
 DEFAULT_PORT = 47831
 
@@ -78,6 +84,28 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def reject_research(self):
+        self.reply(403,{})
+        # A Windows close with unconsumed POST bytes may reset the socket before
+        # the client sees its 403. Discard small bodies only, without JSON parsing.
+        if self.command != "POST" or not self.close_connection:
+            return
+        try:
+            size = int(self.headers.get("Content-Length","0"))
+            if 0 < size <= 16384:
+                deadline = time.monotonic()+.05
+                while size:
+                    remaining = deadline-time.monotonic()
+                    if remaining <= 0:
+                        break
+                    self.connection.settimeout(remaining)
+                    part = self.rfile.read1(size)
+                    if not part:
+                        break
+                    size -= len(part)
+        except (ValueError,OSError):
+            pass
+
     def authorized(self, purpose, operation):
         token = self.headers.get("X-Argos-Session", "")
         return (self.headers.get("Host") == self.server.host and token.isascii()
@@ -88,6 +116,12 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Host") != self.server.host:
             return self.reply(403, {})
         route, _, query = self.path.partition("?")
+        if self.path == "/depth":
+            return self.depth_view()
+        if route in ("/rl","/rl/export"):
+            return self.rl_view()
+        if self.path == "/instances" or route == "/instances/suggest":
+            return self.instance_view()
         if route in RESEARCH or route in EXPORTS:
             return self.research(route)
         if self.path == "/mock54":
@@ -104,6 +138,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.training()
         if route in ("/memory", "/observation"):
             return self.local_tool(route[1:])
+        if route in ("/context","/context/bars.csv"):
+            return self.market_context()
+        if route in ("/us", "/us/bars.csv"):
+            return self.us_paper()
         if route == "/feed":
             return self.market_feed()
         if self.path == "/gateway":
@@ -191,12 +229,22 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(202, self.server.mock_balance.state())
             except (ValueError, TypeError, OSError, RuntimeError):
                 return self.reply(409, {})
+        if self.path == "/depth":
+            return self.depth_view()
+        if self.path == "/rl":
+            return self.rl_view()
+        if self.path in ("/instances","/instances/suggest"):
+            return self.instance_view()
         if self.path in RESEARCH:
             return self.research(self.path)
         if self.path == "/training":
             return self.training()
         if self.path in ("/memory", "/observation"):
             return self.local_tool(self.path[1:])
+        if self.path == "/context":
+            return self.market_context()
+        if self.path == "/us":
+            return self.us_paper()
         if self.path == "/feed":
             return self.market_feed()
         if self.path == "/gateway":
@@ -237,7 +285,7 @@ class Handler(BaseHTTPRequestHandler):
         if (not self.authorized("research", "experiment" if post else "read")
                 or post and (self.headers.get("Origin") != self.server.url
                              or self.headers.get("Content-Type") != "application/json")):
-            return self.reply(403, {})
+            return self.reject_research()
         worker = getattr(self.server, route.split("/")[1])
         exporting = route in EXPORTS
         if exporting:
@@ -353,6 +401,171 @@ class Handler(BaseHTTPRequestHandler):
         except (sqlite3.Error, OSError, KeyError, TypeError, OverflowError, zlib.error):
             return self.reply(503, dict(error="해당 기능의 저장소를 열 수 없습니다. 기존 기록을 보존하세요."))
 
+    def instance_view(self):
+        post = self.command == "POST"
+        if (self.server.mock54 or not self.authorized("research","experiment" if post else "read")
+                or not self.server.scope.permits("paper","read")
+                or not self.server.scope.permits("feed","read")
+                or post and (self.headers.get("Origin") != self.server.url
+                             or self.headers.get("Content-Type") != "application/json")):
+            return self.reply(403, {})
+        self.server.last = time.monotonic()
+        try:
+            desk = self.server.instances
+            if post:
+                size = int(self.headers.get("Content-Length","0"))
+                if not 0 < size <= 16384:
+                    raise ValueError
+                body = json.loads(self.rfile.read(size), object_pairs_hook=unique_fields,
+                                  parse_constant=reject_constant)
+                if self.path == "/instances/suggest":
+                    return self.reply(202,desk.suggest(body))
+                data = desk.command(body)
+            elif self.path != "/instances":
+                match = re.fullmatch(r"/instances/suggest\?id=([a-f0-9]{32})",self.path)
+                if not match:
+                    raise ValueError
+                data = desk.poll(match[1])
+                if data.get("busy"):
+                    return self.reply(202,data)
+            else:
+                data = desk.state()
+            return self.reply(200, data)
+        except InstanceConflict as exc:
+            return self.reply(409, dict(error=str(exc)))
+        except (sqlite3.Error, OSError, zlib.error):
+            return self.reply(503, dict(error="운용 기록과 계좌별 저장소를 확인하세요."))
+        except (ValueError, TypeError, OverflowError, KeyError, RecursionError) as exc:
+            message = str(exc) if type(exc) is ValueError else ""
+            if not message or not re.match("[가-힣]", message):
+                message = "운용 레시피의 설정과 자료를 확인하세요."
+            return self.reply(400, dict(error=message))
+
+    def instance_preset(self, market):
+        if self.server.mock54:
+            return None
+        try:
+            return self.server.instances.preset(market)
+        except (sqlite3.Error, OSError, ValueError, TypeError, KeyError):
+            return None
+
+    def rl_view(self):
+        post = self.command == "POST"
+        if (self.server.mock54 or not self.authorized("research","experiment" if post else "read")
+                or post and (self.headers.get("Origin") != self.server.url
+                             or self.headers.get("Content-Type") != "application/json")):
+            return self.reject_research()
+        desk = self.server.rl
+        self.server.last = time.monotonic()
+        try:
+            if self.path != "/rl":
+                match = re.fullmatch(r"/rl/export\?id=([a-f0-9]{32})",self.path)
+                if not match or post:
+                    raise ValueError
+                return self.reply(200,desk.export(match[1]))
+            if post:
+                size = int(self.headers.get("Content-Length","0"))
+                if not 0 < size <= 4096:
+                    raise ValueError
+                body = json.loads(self.rfile.read(size),object_pairs_hook=unique_fields,parse_constant=reject_constant)
+                desk.command(body)
+            return self.reply(202 if post else 200,desk.state())
+        except RLConflict as exc:
+            return self.reply(409,dict(error=str(exc)))
+        except RLRequestError as exc:
+            return self.reply(400,dict(error=str(exc)))
+        except (TypeError,ValueError,KeyError,RecursionError,ArithmeticError):
+            return self.reply(400,dict(error="학습 조건과 자료를 확인하세요."))
+        except (OSError,sqlite3.Error,RuntimeError,zlib.error):
+            return self.reply(503,dict(error="학습 환경과 저장소를 확인하세요."))
+
+    def depth_view(self):
+        post = self.command == "POST"
+        if (self.server.mock54 or not self.authorized("research","experiment" if post else "read")
+                or not self.server.scope.permits("feed","collect" if post else "read")
+                or post and (self.headers.get("Origin") != self.server.url
+                             or self.headers.get("Content-Type") != "application/json")):
+            return self.reject_research()
+        desk = self.server.depth
+        self.server.last = time.monotonic()
+        try:
+            if post:
+                size = int(self.headers.get("Content-Length","0"))
+                if not 0 < size <= 6*1024*1024:
+                    raise ValueError
+                body = json.loads(self.rfile.read(size),object_pairs_hook=unique_fields,parse_constant=reject_constant)
+                desk.command(body)
+            state = desk.state()
+            return self.reply(202 if post and state["busy"] else 200,state)
+        except DepthConflict as exc:
+            return self.reply(409,dict(error=str(exc)))
+        except (TypeError,ValueError,KeyError,RecursionError,ArithmeticError) as exc:
+            detail = str(exc) if type(exc) is ValueError and str(exc)[:1] and "가" <= str(exc)[0] <= "힣" else ""
+            return self.reply(400,dict(error=detail or "저장·연구 설정과 자료 형식을 확인하세요."))
+        except (OSError,sqlite3.Error,RuntimeError):
+            return self.reply(503,dict(error="시세 저장소와 키 등록 상태를 확인하세요."))
+
+    def market_context(self):
+        post = self.command=="POST"
+        if (self.server.mock54 or not self.authorized("feed","collect" if post else "read")
+                or post and (self.headers.get("Origin")!=self.server.url
+                             or self.headers.get("Content-Type")!="application/json")):
+            return self.reply(403,{})
+        context = self.server.context
+        self.server.last = time.monotonic()
+        try:
+            if self.path!="/context":
+                match = re.fullmatch(r"/context/bars\.csv\?id=([0-9a-f]{32})",self.path)
+                if post or not match:
+                    raise ValueError
+                return self.reply(200,context.store.export(match[1]),"text/csv")
+            if post:
+                size = int(self.headers.get("Content-Length","0"))
+                if not 0 < size <= 272*1024:
+                    raise ValueError
+                context.command(json.loads(self.rfile.read(size),object_pairs_hook=unique_fields,
+                                           parse_constant=reject_constant))
+            state = context.state()
+            return self.reply(202 if post and state["busy"] else 200,state)
+        except ContextBusy as exc:
+            return self.reply(409,dict(error=str(exc)))
+        except (TypeError,ValueError,KeyError,OverflowError,RecursionError,ArithmeticError):
+            return self.reply(400,dict(error="시장 자료의 출처, 코드, 시각과 입력 형식을 확인하세요."))
+        except (OSError,sqlite3.Error):
+            return self.reply(503,dict(error="시장 환경 저장소를 확인하세요."))
+
+    def us_paper(self):
+        post = self.command == "POST"
+        if (self.server.mock54 or not self.authorized("feed", "collect" if post else "read")
+                or not self.server.scope.permits("paper", "read")
+                or post and (self.headers.get("Origin") != self.server.url
+                             or self.headers.get("Content-Type") != "application/json")):
+            return self.reply(403, {})
+        desk = self.server.us
+        self.server.last = time.monotonic()
+        try:
+            if self.path != "/us":
+                query = re.fullmatch(r"/us/bars\.csv\?provider=(kiwoom|alpaca)&symbol=([A-Z.-]{1,7})&day=([0-9-]{10})",
+                                     self.path)
+                if not query or post:
+                    raise ValueError
+                return self.reply(200, desk.export(*query.groups()), "text/csv")
+            if post:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= 2048:
+                    raise ValueError
+                desk.command(json.loads(self.rfile.read(size), object_pairs_hook=unique_fields,
+                                        parse_constant=reject_constant))
+            state = desk.state(self.server.app.state()["equity"])
+            state["preset"] = self.instance_preset("US")
+            return self.reply(202 if post and state["busy"] else 200, state)
+        except USConflict as exc:
+            return self.reply(409, dict(error=str(exc)))
+        except (ValueError, TypeError, RecursionError, KeyError, OverflowError):
+            return self.reply(400, dict(error="미국 모의 요청과 저장 자료를 확인하세요."))
+        except (sqlite3.Error, OSError):
+            return self.reply(503, dict(error="미국 모의 자료를 열 수 없습니다."))
+
     def market_feed(self):
         post = self.command == "POST"
         if (not self.authorized("feed", "collect" if post else "read")
@@ -375,7 +588,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             account = self.server.account_view()
             if not post:
-                return self.reply(200, feed.state(account, query[1]))
+                return self.reply(200, dict(feed.state(account, query[1]), preset=self.instance_preset("KR")))
             try:
                 state = feed.command(account, body)
                 if body["action"] in ("paste", "register", "delete"):
@@ -536,7 +749,7 @@ class LocalApp(HTTPServer):
     allow_reuse_address = False
 
     def __init__(self, port, db=":memory:", *, owner="local", account="default",
-                 channel=None, restart=0, auto_backup=False):
+                 channel=None, restart=0, auto_backup=False, rl_runtime_dir=None):
         super().__init__(("127.0.0.1", port), Handler)
         self.host = "127.0.0.1:" + str(self.server_port)
         self.url = "http://" + self.host
@@ -563,6 +776,8 @@ class LocalApp(HTTPServer):
             self.gateway = Gateway(self.scope, self.app.account["account_id"], self.app.interrupt)
             self.feed = Feed(self.scope, self.app.account["account_id"])
             self.mock_balance = Balance(self.scope, self.app.account["account_id"], self.feed)
+            self.us = USDesk(self.scope, self.app.account["account_id"], self.db == default_database().resolve())
+            self.context = MarketContext(self.scope,self.app.account["account_id"],self.feed,self.us)
             self.history = History(self.studio, self.feed)
             self.forward.history_source = self.history
             self.comparisons = Comparisons(self.db)
@@ -571,6 +786,9 @@ class LocalApp(HTTPServer):
             self.memory = Memory(self.scope, self.app.account["account_id"])
             self.observation = Observation(self.scope, self.app.account["account_id"], self.feed)
             self.feed.observer = self.observation
+            self.instances = Instances(self)
+            self.depth = Depth(self,self.db == default_database().resolve())
+            self.rl = ResearchQueue(self,rl_runtime_dir)
             self.observation.research_active = lambda: any(
                 worker.thread and worker.thread.is_alive()
                 for worker in (self.lab, self.diagnostics, self.studio, self.study46, self.forward, self.history))
@@ -585,6 +803,14 @@ class LocalApp(HTTPServer):
 
     def server_close(self):
         self.close_research()
+        if hasattr(self, "depth"):
+            self.depth.close()
+        if hasattr(self, "instances"):
+            self.instances.close()
+        if hasattr(self, "context"):
+            self.context.close()
+        if hasattr(self, "us"):
+            self.us.close()
         if hasattr(self, "mock_balance"):
             self.mock_balance.close()
         if hasattr(self, "export"):
@@ -597,7 +823,7 @@ class LocalApp(HTTPServer):
 
     def close_research(self):
         if not getattr(self, "research_closed", False):
-            for name in ("newsroom", "forward", "history", "study46", "studio"):
+            for name in ("rl", "newsroom", "forward", "history", "study46", "studio"):
                 if hasattr(self, name):
                     getattr(self, name).close()
             self.research_closed = True
@@ -615,6 +841,9 @@ class LocalApp(HTTPServer):
         # Tray callbacks run on the Win32 thread. Never hand it a DB connection.
         if action in ("pause", "exit"):
             self.app.interrupt.set()
+            self.us.cancel.set()
+            self.context.stop_event.set()
+            self.depth.stop.set()
             if self.mock54:
                 self.mock54.stop.set()
         self.actions.put(action)
@@ -635,6 +864,13 @@ class LocalApp(HTTPServer):
                 self.app.interrupt.clear()
 
     def pause_gateway(self):
+        self.depth.stop.set()
+        try:
+            self.rl.pause()
+        except (OSError,sqlite3.Error,ValueError):
+            self.rl.error = "저장 공간과 학습 기록을 확인하세요."
+        self.context.stop()
+        self.us.stop()
         self.observation.stop()
         try:
             self.gateway.pause("앱에서 송신 중지")
@@ -705,6 +941,9 @@ class LocalApp(HTTPServer):
         finally:
             if self.mock54:
                 self.mock54.close()
+            self.depth.close()
+            self.context.close()
+            self.us.close()
             self.close_research()
             self.export.close()
             self.observation.stop()
@@ -722,7 +961,7 @@ class LocalApp(HTTPServer):
             self.diagnostics.close()
         if self.auto_backup:
             from app.argos_backup import automatic
-            workers = (self.feed.thread, self.observation.thread, self.export.thread, self.studio.thread,
+            workers = (self.rl.thread, self.depth.thread, self.context.thread, self.us.thread, self.feed.thread, self.observation.thread, self.export.thread, self.studio.thread,
                        self.study46.thread, self.forward.thread, self.history.thread,
                        getattr(self.newsroom, "thread", None))
             result = (dict(status="failed") if any(t and t.is_alive() for t in workers)
@@ -761,9 +1000,12 @@ def main():
     parser.add_argument("--account", default="default", help="Paper account alias, not a broker account number.")
     parser.add_argument("--db", default=default_database(),
                         help="Path to the local ARGOS paper account, or :memory: to discard it on exit.")
+    parser.add_argument("--rl-runtime-dir",type=Path,help="Use an existing ARGOS root for isolated headless tests.")
     args = parser.parse_args()
     default_profile = ((args.owner, args.account) == ("local", "default")
                        and str(args.db) == str(default_database()))
+    if args.rl_runtime_dir and (not args.headless or default_profile or args.mock54):
+        parser.error("An alternate training runtime requires an isolated headless profile.")
     if args.port is None:
         args.port = DEFAULT_PORT if (args.owner, args.account) == ("local", "default") else 0
     tray = sys.platform == "win32" and not (args.headless or args.no_tray)
@@ -776,7 +1018,8 @@ def main():
             parser.error("Invalid mock acceptance scope")
     config = dict(port=args.port, db=args.db, owner=args.owner, account=args.account, tray=tray,
                   headless=args.headless, browser=not args.headless and not (tray and args.tray),
-                  default_profile=default_profile, auto_backup=not args.no_auto_backup, mock54=args.mock54)
+                  default_profile=default_profile, auto_backup=not args.no_auto_backup, mock54=args.mock54,
+                  rl_runtime_dir=args.rl_runtime_dir)
     if tray or args.watchdog:
         raise SystemExit(watchdog.supervise(watchdog.launch, config))
     serve(config)
@@ -788,7 +1031,8 @@ def serve(config, channel=None, restart=0):
         return
     try:
         with LocalApp(config["port"], config["db"], owner=config["owner"], account=config["account"],
-                      channel=channel, restart=restart, auto_backup=config["auto_backup"]) as server:
+                      channel=channel, restart=restart, auto_backup=config["auto_backup"],
+                      rl_runtime_dir=config.get("rl_runtime_dir")) as server:
             if config.get("mock54"):
                 from app.argos_mock54 import Exercise
                 server.mock54 = Exercise(server, config["mock54"])

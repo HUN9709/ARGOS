@@ -7,7 +7,7 @@
     if (text !== undefined) item.textContent = text;
     return item;
   };
-  const labels = {rule:'고정 규칙', scaled:'단순 축소', risk_q:'위험 Q', trade_q:'매매 Q', hold:'단순 보유'};
+  const labels = {cash:'현금 (무이자)', rule:'고정 규칙', scaled:'단순 축소', risk_q:'위험 Q', trade_q:'매매 Q', hold:'단순 보유'};
   const stages = {walk:'순차 검증',final:'최종 평가'};
   const statuses = {complete:'완료', interrupted:'중단', running:'진행 중', failed:'실패', cancelled:'취소'};
   const presets = {84:[24,8,15,20],252:[84,21,21,42],756:[126,42,126,84],1260:[252,42,126,126]};
@@ -36,7 +36,7 @@
   const label = () => el('label').value.trim();
   const long = t => {const s=node('span',t); s.className='fw-wrap'; return s;};
   let state, dirty=false, waiting=false, timer, view='returns', lastID;
-  const sourceName={kiwoom_mock:'키움 모의',demo:'합성 예제',csv:'CSV'};
+  const sourceName={kiwoom_mock:'키움 모의',demo:'합성 예제',csv:'CSV',synthetic:'합성 시세'};
   let market=null, datasetToken='';
   const sameMarket=(a,b)=>a?.id===b?.id && a?.start===b?.start && a?.end===b?.end &&
     a?.symbols.join()===b?.symbols.join() && a?.snapshot===b?.snapshot &&
@@ -121,6 +121,36 @@
     }
     box.append(t);parent.append(box);
   }
+  function benchmark(target, data) {
+    const box=node('div'), summary=node('div');
+    box.id='fw-benchmark';
+    summary.className='fw-benchmark-summary';
+    summary.append(node('strong',sourceName[data.source]||'출처 미확인'),
+      node('span',data.start+' ~ '+data.end+' · 평가 '+num(data.days)+'일'));
+    box.append(summary);
+    const meta=[data.symbols.join(', ')];
+    if(data.data_id)meta.push('자료 '+data.data_id.slice(0,8));
+    if(data.skipped_days!=null)meta.push('원자료에서 제외한 거래일 '+num(data.skipped_days)+'일');
+    box.append(node('p',meta.filter(Boolean).join(' · ')));
+    if(data.warnings.length) {
+      const warnings=node('ul');
+      warnings.className='fw-warnings';
+      for(const message of data.warnings)warnings.append(node('li',message));
+      box.append(warnings);
+    }
+    const metric=(v,unit,sign=false)=>Number.isFinite(v) ? (sign && v>0?'+':'')+num(v)+unit : '—';
+    const columns=['전략','순수익률','수익률 범위','보유 대비','최대 낙폭','비용','체결','무거래 / 전체 시드'];
+    table(box,columns,data.rows.map(r=>[
+      labels[r.strategy],metric(r.return_pct,'%'),metric(r.low_pct,'%')+' ~ '+metric(r.high_pct,'%'),
+      metric(r.excess_hold_pp,'%p',true),metric(r.max_drawdown_pct,'%'),metric(r.costs,'원'),
+      metric(r.fills,'건'),num(r.idle_seeds)+' / '+num(r.seeds)
+    ]));
+    for(const td of box.querySelectorAll('td'))td.dataset.label=columns[td.cellIndex];
+    box.append(node('p','순수익률·최대 낙폭·비용·체결은 시드별 결과의 중앙값입니다. 범위는 최솟값부터 최댓값까지입니다. '+
+      '보유 대비는 같은 시드의 순수익률에서 단순 보유 수익률을 뺀 차이의 중앙값입니다. '+
+      '현금은 이자를 받지 않습니다. 표의 순서는 성과 순위나 투자 추천을 의미하지 않습니다.'));
+    target.append(box);
+  }
   function detail() {
     const report=state.report, target=el('detail');
     target.replaceChildren();
@@ -133,6 +163,8 @@
         ...(slices?['주문 (주)','체결 (주)','미체결 (주)','부분 체결 주문']:[])],
         report.rows.map(a=>[labels[a.strategy],a.seed,a.fills,num(a.return_pct),num(a.max_drawdown_pct),num(a.avg_invested_pct),num(a.costs),a.liquidation_failures,
           ...(slices?[a.requested_qty,a.filled_qty,a.unfilled_qty,a.partial_orders].map(num):[])]));
+    } else if (view==='benchmark') {
+      benchmark(target,state.benchmark);
     } else if (view==='diagnosis') {
       target.append(node('h3','현재 실행 · 매매 Q'));
       table(target,['회차','시드','체결','판단과 체결 근거'],report.folds.flatMap(f=>f.trade.map(t=>[f.number,t.seed,t.fills,long(t.reason)])));
@@ -181,7 +213,9 @@
   function results() {
     const r=state.report;
     el('results').hidden=!r || state.busy;
+    el('benchmark-tab').hidden=!state.benchmark?.rows?.length;
     if(el('results').hidden)return;
+    if(view==='benchmark' && el('benchmark-tab').hidden)view='returns';
     const item=state.history.find(h=>h.id===r.run_id);
     el('title').textContent=stages[r.phase]+' · '+item.label;
     el('id').textContent='실행 '+r.run_id+' · 모델 구성 '+r.selection_id.slice(0,16)+' · 외부 요청 0건';

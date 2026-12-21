@@ -37,7 +37,7 @@ def run(binary, edge, folder, public=False, dialogs=False):
         initial = api(page, "/state")
         shot(page, "dashboard", folder)
         tabs = find(".screens [aria-controls]").evaluate_all("buttons=>buttons.map(b=>b.id)")
-        assert len(tabs) == 14
+        assert len(tabs) == 17
         for tab in tabs:
             find("#"+tab).click()
             expect(find("#"+tab)).to_have_attribute("aria-pressed","true")
@@ -47,7 +47,7 @@ def run(binary, edge, folder, public=False, dialogs=False):
         shot(page, "system", folder)
         find("#show-feed").click()
         find("#feed-symbols").fill("000660")
-        print("PASS E 6 sections, 14 destinations, dashboard and system at five widths",flush=True)
+        print("PASS E 6 sections, 17 destinations, dashboard and system at five widths",flush=True)
         find("#show-newsroom").click()
         expect(find("#nr-collect")).to_be_enabled()
         assert api(page,"/newsroom")["stories"] == []

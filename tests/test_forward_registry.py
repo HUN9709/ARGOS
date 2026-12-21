@@ -100,6 +100,7 @@ class Experiments(unittest.TestCase):
                 state=self.finish()
                 self.assertEqual(state["history"][0]["status"],"failed")
                 self.assertIsNone(state["report"])
+                self.assertIsNone(state["benchmark"])
         self.worker=self.open()
         for change in (dict(days=29,holdout_days=9),dict(epochs=2),dict(window="rolling")):
             with self.assertRaises(ValueError):
@@ -131,7 +132,11 @@ class Experiments(unittest.TestCase):
         self.assertIsNone(self.open().state()["report"])
 
     def test_walk_final_restart_archive_and_backup(self):
+        from app.argos_benchmark import compare
+
+        self.assertIsNone(self.worker.state()["benchmark"])
         item=self.register()
+        self.assertIsNone(self.worker.state()["benchmark"])
         self.command("walk",registration_id=item["id"])
         state=self.finish()
         self.assertFalse(state["error"], state["error"])
@@ -139,6 +144,11 @@ class Experiments(unittest.TestCase):
         source=state["source"]
         original=self.worker.export(source)
         report=original["report"]
+        walk_table=compare(report,item)
+        self.assertEqual(state["benchmark"],walk_table)
+        self.assertEqual(walk_table["source"],"synthetic")
+        self.assertIsNone(walk_table["data_id"])
+        self.assertEqual(walk_table["days"],10)
         self.assertEqual(report["days"],10)
         self.assertEqual([r["fills"] for r in report["reference"]],[2,0,0])
         self.assertEqual(len(report["rows"]),15)
@@ -152,6 +162,7 @@ class Experiments(unittest.TestCase):
         self.assertEqual(original["selection"]["frozen"]["split"]["test"],[20,24])
         self.worker=self.open()
         self.assertEqual(self.worker.state()["report"],report)
+        self.assertEqual(self.worker.state()["benchmark"],walk_table)
         with self.assertRaises(ValueError):
             self.command("final",registration_id=item["id"],source=source,selection_id="0"*64)
         args=dict(registration_id=item["id"],source=source,selection_id=report["selection_id"])
@@ -161,18 +172,31 @@ class Experiments(unittest.TestCase):
         final=self.worker.export(result["selected"])
         self.assertEqual(final["selection"],original["selection"])
         self.assertEqual(final["report"]["days"],4)
+        final_table=compare(final["report"],item)
+        self.assertEqual(result["benchmark"],final_table)
+        self.assertEqual(final_table["days"],4)
+        self.assertLess(walk_table["end"],final_table["start"])
         self.assertNotIn("reference",final["report"])
         self.assertEqual(self.command("select",run_id=source)["report"],report)
+        self.assertEqual(self.worker.state()["benchmark"],walk_table)
         self.assertEqual(self.worker.export(source),original)
         self.assertEqual(self.worker.state()["selected"],source)
+        self.assertEqual(self.worker.state()["benchmark"],walk_table)
         self.worker=self.open()
         self.assertEqual(self.worker.state()["report"],final["report"])
+        self.assertEqual(self.worker.state()["benchmark"],final_table)
         with self.assertRaises(ValueError):
             self.command("final",**args)
         with self.assertRaises(ValueError):
             self.register(epochs=2)
         self.register(seed=65)
+        self.assertIsNone(self.worker.state()["benchmark"])
         self.assertEqual(self.open().export(source),original)
+        # Selecting an older run must use the registration bound to that run.
+        selected=self.command("select",run_id=source)
+        self.assertNotEqual(selected["registration"]["id"],item["id"])
+        self.assertEqual(selected["report"],report)
+        self.assertEqual(selected["benchmark"],walk_table)
         with closing(Session(self.scope.db)) as app:
             self.assertEqual(app.account, self.original)
         self.assertEqual(backup.automatic(self.scope)["status"],"saved")
@@ -206,6 +230,7 @@ class Experiments(unittest.TestCase):
         self.worker=self.open()
         self.assertEqual(self.worker.state()["history"][0]["status"],"interrupted")
         self.assertEqual(self.worker.state()["report"],state["report"])
+        self.assertEqual(self.worker.state()["benchmark"],state["benchmark"])
         with self.assertRaises(ValueError):
             self.command("final",**args)
         with self.assertRaises(ValueError):

@@ -318,7 +318,9 @@ def dataset(scope, ledger_id, run_id, *, follow_up=()):
         binding = policy.fingerprint("feed.v1", scope.context("feed").namespace("history"), ledger_id)
         with closing(Journal(scope, ledger_id, readonly=True)) as journal:
             with closing(Archive(scope.db, binding, readonly=True)) as archive:
-                return _build([_read(journal, archive, rid) for rid in ids])
+                result = _build([_read(journal, archive, rid) for rid in ids])
+        from app.argos_context_store import attach_context
+        return attach_context(scope,ledger_id,result)
     except (OSError, sqlite3.Error, ValueError, KeyError, TypeError, IndexError, AttributeError,
             ArithmeticError, zlib.error, RecursionError):
         raise ValueError(BAD) from None

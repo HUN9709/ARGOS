@@ -149,10 +149,16 @@ def _replay(data, csv_path):
     return expected["report"]
 
 
-def verify(report, csv_path=None):
-    """Return a freshly computed report or raise ValueError without echoing input data."""
+def verify(report, csv_path=None, *, benchmark=False):
+    """Use one immutable input for independent replay and the optional strategy table."""
     try:
-        return _replay(_read(report), csv_path)
+        data = _read(report)
+        result = _replay(data, csv_path)
+        if benchmark:
+            from app.argos_benchmark import compare
+            record = data["registration"]
+            return dict(phase=result["phase"], config=record["config"], **compare(result, record))
+        return result
     except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError,
             ArithmeticError, RecursionError) as exc:
         raise ValueError(_ERROR) from exc
@@ -162,11 +168,15 @@ def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("export", type=Path, help="순차 검증 또는 최종 평가에서 저장한 JSON 파일")
     parser.add_argument("--csv", type=Path, help="저장 시세 실험에 사용한 원본 버전 전체 CSV")
+    parser.add_argument("--benchmark", action="store_true", help="재계산이 일치하면 현금 포함 6개 전략의 비교표를 JSON으로 출력")
     args = parser.parse_args()
     try:
-        report = verify(args.export, args.csv)
+        report = verify(args.export, args.csv, benchmark=args.benchmark)
     except ValueError:
         parser.exit(2, _ERROR + "\n")
+    if args.benchmark:
+        print(json.dumps(report, allow_nan=False))
+        return
     print("재계산 일치 ·", "순차 검증" if report["phase"] == "walk" else "최종 평가",
           "·", report["days"], "일 · 외부 주문 없음")
 

@@ -13,7 +13,8 @@ policy = load("controller.scope")
 _ROOT = ".argos-scopes"
 _TAGGED = (".lab.sqlite3", ".replay.sqlite3", ".models.sqlite3")
 _ARCHIVES = _TAGGED + (".shadow.sqlite3", ".gateway.sqlite3", ".feed.sqlite3",
-                       ".observation.sqlite3", ".memory.sqlite3", ".work.sqlite3")
+                       ".observation.sqlite3", ".memory.sqlite3", ".work.sqlite3", ".us.sqlite3", ".context.sqlite3",
+                       ".instances.sqlite3", ".depth.sqlite3", ".rl.sqlite3")
 _RESERVED = _ARCHIVES + ("-journal", "-wal", "-shm")
 _MISMATCH = "계좌 범위와 저장 파일이 일치하지 않습니다. 원본과 백업을 확인하세요."
 

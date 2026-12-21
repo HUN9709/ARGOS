@@ -2,7 +2,7 @@
 
 # ARGOS
 
-**국내 주식 전략을 모의 계좌에서 실험하고, 같은 시세로 매매 판단을 다시 확인하는 Windows 앱**
+**국내 주식 전략을 모의 실험하고 미국 모의 계좌의 시세와 거래 비용을 비교하는 Windows 앱**
 
 [시작하기](docs/guide/USAGE.md)　·　[장 전 점검](docs/plans/PREMARKET.md)　·　[구조도](docs/architecture/ARCHITECTURE.md)　·　[개발 계획](docs/plans/DEVELOPMENT_PLAN.md)　·　[전체 문서](docs/README.md)
 
@@ -12,8 +12,13 @@
 
 | 구분 | 진행 상황 | 확인할 내용 |
 | :--- | :--- | :--- |
-| **운영** | [5.4 키움 모의 주문·대조 통과](docs/verification/PHASE54_KIWOOM.md) | [5.2.3 실수신·5.3.1 무주문 재생](docs/verification/PHASE52_VERIFICATION.md#장중-실수신과-무주문-판단)을 통과했습니다. [5.3.2 트레이 운영과 작업 격리](docs/verification/PHASE532_VERIFICATION.md)도 통과했습니다. 거래 전에 [4.5.5 안전 재시험](docs/verification/PHASE455_RETEST.md)을 마쳤습니다. 모의 매수 1주 체결과 별도 1주의 정정·취소를 확인했고, 비용과 잔고를 대조했습니다. |
-| **전략 연구** | 4.6 후속 A~K 로컬 검증 완료 | [분봉 수집·보관](docs/verification/PHASE46_HISTORY.md), [순차 검증](docs/verification/PHASE46_FORWARD.md), [이어받기·달력·정규장·분할 체결](docs/verification/PHASE46_HK.md)을 연결했습니다. 실자료 성과 판정은 보류했습니다. |
+| **PPO 실험** | [4.6-M~O 강화학습 비교](docs/guide/RL_EXPERIMENTS.md) | PPO·Recurrent PPO와 Kronos를 선택해 비용 차감 결과를 비교합니다. [Windows 검증과 모델 크기 시험](docs/verification/PHASE46_MNO.md)은 합성 자료 기준입니다. |
+| **호가 연구·저장 관리** | [5.7.8~5.7.14 체결·호가 수집과 전략 비교](docs/guide/DEPTH.md) | 30GB 기본 상한과 시간순 자동 정리 옵션을 설정합니다. [실수신·복원과 통합 시험](docs/verification/PHASE5714.md)에서 모의 수신과 외부 모델 검증 범위를 구분합니다. |
+| **운용 레시피** | [5.7.5~5.7.7 테마·SOI와 계좌별 관찰](docs/guide/INSTANCES.md) | [검증한 연구 정책](docs/verification/PHASE577.md)을 선택하고 저장 시세로 실행별 비용과 판단을 비교합니다. 주문은 보내지 않습니다. |
+| **시장 환경** | [5.7.4 지수·ETF·환율](docs/guide/MARKET_CONTEXT.md) | 운영 현황에서 국내 지수와 업종, 미국 추종 ETF, ECB 참고 환율을 확인합니다. [실제 수집 결과와 구독 제한](docs/verification/PHASE574.md)을 확인하세요. |
+| **미국 주식** | [5.5~5.7 미국 모의 조회](docs/guide/US_PAPER.md) | [양사 모의 잔고·AAPL 390분 대조](docs/verification/PHASE55_57.md)를 마쳤습니다. 미국 정규장 실시간 수신은 대기 중입니다. 주문 없이 수수료와 환산액을 비교할 수 있습니다. |
+| **국내 운영** | [5.4 키움 모의 주문·대조 통과](docs/verification/PHASE54_KIWOOM.md) | [5.2.3 실수신·5.3.1 무주문 재생](docs/verification/PHASE52_VERIFICATION.md#장중-실수신과-무주문-판단)을 통과했습니다. [5.3.2 트레이 운영과 작업 격리](docs/verification/PHASE532_VERIFICATION.md)도 통과했습니다. 거래 전에 [4.5.5 안전 재시험](docs/verification/PHASE455_RETEST.md)을 마쳤습니다. 모의 매수 1주 체결과 별도 1주의 정정·취소를 확인했고, 비용과 잔고를 대조했습니다. |
+| **전략 연구** | 4.6 후속 A~L 로컬 검증 완료 | [분봉 수집·보관](docs/verification/PHASE46_HISTORY.md), [순차 검증](docs/verification/PHASE46_FORWARD.md), [이어받기·달력·정규장·분할 체결](docs/verification/PHASE46_HK.md), [현금과 5개 전략 비교](docs/verification/PHASE46_L.md)를 연결했습니다. 실자료 성과 판정은 보류했습니다. |
 | **주문** | 일반 실행 시 거래 꺼짐 | 키움 모의 주문은 별도 승인한 검증 실행으로 제한합니다. **운영 현황 → 키움 모의 계좌 잔고 보기 → 키움 잔고 새로고침**에서 잔액과 대조 결과를 확인할 수 있습니다. 실전 주문은 잠겨 있습니다. |
 
 ## 빠른 시작
@@ -23,6 +28,7 @@ Git과 Python 3.13이 있는 Windows에서 실행하세요. 합성 실험에는 
 ```powershell
 git clone --recurse-submodules https://github.com/HUN9709/ARGOS.git
 Set-Location ARGOS
+python -m pip install tzdata==2025.2 websockets==15.0.1 duckdb==2.0.1
 python -B argos_app.py
 ```
 
@@ -30,7 +36,7 @@ python -B argos_app.py
 
 ### 처음 해볼 실험
 
-**AI 스튜디오 → 학습 실험실 → [순차 검증 실험실](docs/guide/RL_STUDIO.md#순차-검증-실험실)**에서 84일 예시로 시작하세요. 시드별 매매, 체결 전후 계좌, 같은 노출에서의 하방 위험을 비교할 수 있습니다. 최종 구간은 별도로 한 번만 열 수 있습니다. [화면 보기](docs/images/forward-preview.png)
+**AI 스튜디오 → 학습 실험실 → [순차 검증 실험실](docs/guide/RL_STUDIO.md#순차-검증-실험실)**에서 84일 예시로 시작하세요. 시드별 매매, 체결 전후 계좌, 같은 노출에서의 하방 위험을 비교할 수 있습니다. **기준 전략 비교**에서 현금과 단순 보유 대비 비용 차감 수익률을 확인하세요. 최종 구간은 별도로 한 번만 열 수 있습니다. [화면 보기](docs/images/forward-preview.png)
 
 저장된 시세를 쓰려면 **학습 실험실 → [과거 시세](docs/guide/HISTORY.md)**에서 예제 생성, CSV 반입, 키움 모의 분봉 조회 중 하나를 고르세요. **공통 거래일 검사 → 순차 검증에 사용**을 누르면 실제로 확보한 일수에 맞춰 실험 기간을 채웁니다. 키움 조회에는 등록된 모의 키와 매회 동의가 필요합니다.
 

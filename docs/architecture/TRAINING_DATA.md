@@ -1,5 +1,7 @@
 # C · 학습 자료와 사후 평가
 
+**5.7.4 시장 환경**　[시장 자료 결합 규칙](MARKET_CONTEXT.md)에 따라 실제 시세 관찰을 내보낼 때 판단 마감까지 확인한 자료가 있으면 최상위에 `context_version=observed.v1`, 각 행에 `state.market_context`를 추가한다. 같은 시각의 등락 수가 나중에 수신되면 마감 전에 들어온 정보까지만 사용한다. 분봉과 일별 자료는 공개 시각에 더해 실제 수집 시각도 대조한다. 합성 예제와 사후 반입 자료를 이전 판단에 추가하지 않는다. 저장된 제안·위험 판정·주문·사후 목표값은 그대로 둔다.
+
 [5.2~5.4 검증 계획](../plans/PHASE5_PROTOCOL.md) · [실제 시세 재평가](../plans/PHASE4_5_PROTOCOL.md) · [추출기](../../app/argos_training_data.py) · [명령행 도구](../../tools/export_training.py)
 
 **원본을 관찰 중에 저장하고, 관찰이 끝난 뒤 학습 자료를 만든다.** 시세 원본과 판단은 기존 프로필의 `.feed.sqlite3`, `.observation.sqlite3`에 남는다. [시세 재생](../../app/argos_feed_archive.py)으로 저장 순번과 봉을 확인하고 [판단 대조](../../tools/verify_intraday.py)로 당시 결과를 재계산한다. 내보내기가 주문이나 모델 학습을 시작하지 않는다.

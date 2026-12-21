@@ -138,7 +138,7 @@ def _evaluate(frozen, days, cfg, progress):
                 accounts=accounts, comparisons=comparisons)
 
 
-def _combine(parts, cfg):
+def account_rows(parts):
     """Each test window starts from the same capital. Link only daily net returns."""
     result = []
     for seed in SEEDS:
@@ -165,6 +165,11 @@ def _combine(parts, cfg):
                                costs=sum(a[k] for a in group for k in ("fee","tax","slippage","impact")),
                                max_drawdown_pct=drawdown, turnover_krw=sum(a["turnover_krw"] for a in group),
                                reconciled=True, liquidation_failures=sum(a["liquidation_failures"] for a in group)))
+    return result
+
+
+def _combine(parts, cfg):
+    result = account_rows(parts)
     totals = stats.analyze(dict(summary=dict(reconciled=True,external_requests=0,
                            **{k:cfg[k] for k in ("policy","latency_ms","impact_bps")}), rows=result),cfg)
     return [{k:v for k,v in r.items() if k != "days"} for r in result], totals

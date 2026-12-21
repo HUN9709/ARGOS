@@ -8,6 +8,7 @@ from uuid import uuid4
 import zlib
 
 from app.argos_forward import check, plan, MAX_TRIALS, VERSION, STRATEGIES, DEFAULT
+from app import argos_benchmark as benchmark
 from app.argos_studio import _rid, SEEDS
 from app.argos_timing import KST
 from app.argos_workers import Job
@@ -37,6 +38,7 @@ def verify_result(data, record, phase, rid, frozen_id=None):
               and all(a["reconciled"] is True and len(a["days"])==split["test"][1]-split["test"][0]
                       and a["profit"] == sum(d["profit"] for d in a["days"])
                       and a["fills"] == sum(d["fills"] for d in a["days"]) for a in segment["accounts"]))
+    benchmark.validate(data, record, expected)
     if record["plan"].get("execution") == "minute_volume_proxy":
         counters = ("requested_qty","filled_qty","unfilled_qty","partial_orders")
         for row in report["rows"]:
@@ -190,8 +192,14 @@ class Registry:
                 if row["id"] == self.active:
                     info["status"] = "running"
                 history.append(info)
+            comparison = None
+            if self.selected:
+                # A user can select a past run while a different setup is active.
+                record = self.records[self.history[self.selected]["registration_id"]]
+                comparison = benchmark.compare(self.report, record)
             return deepcopy(dict(order_enabled=False, revision=self.revision, busy=self.job is not None,
                 error=self.error, message=self.message, progress=self.progress, history=history,
+                benchmark=comparison,
                 registration=self.records.get(self.current), report=self.report, selected=self.selected,
                 next_action=action, source=source, defaults=DEFAULT, max_trials=MAX_TRIALS))
 

@@ -1,10 +1,18 @@
 # ARGOS 사용 안내
 
+**5.7.8~5.7.14 호가 연구**　[시세 저장 한도와 자동 정리](DEPTH.md)를 설정하고 체결·호가를 수집해 봉과 비용 조건을 비교합니다.
+
+**5.7.5~5.7.7 운용 레시피**　[채팅에서 테마 만들기와 계좌별 관찰](INSTANCES.md)에서 관심 목록을 정리하고 검증된 연구 정책을 비교합니다.
+
+**5.7.4 시장 환경**　운영 현황 → 시장 환경 → [수집 설정·전체 자료](MARKET_CONTEXT.md)에서 지수·ETF·환율을 출처별로 저장합니다. [통합 검증](../verification/PHASE574.md)
+
 ARGOS는 모의 계좌에서 직접 거래하고, 같은 시세에서 매매 규칙과 AI 전략을 비교하는 Windows 앱이다.
 
 ## 개발 진행 상황
 
-**5단계 단일 종목 모의 연동 검증 완료. [5.4 로컬 사전 개발](../verification/PHASE54_LOCAL_VERIFICATION.md)과 병행 작업 [A~D](../verification/PHASE54_ABCD.md), [E~G](../verification/PHASE54_EFG.md)의 로컬 통합 검증을 마쳤다.** [5.2.3 실수신과 5.3.1 무주문 판단·재생](../verification/PHASE52_VERIFICATION.md#장중-실수신과-무주문-판단)을 통과했다. [5.3.2 트레이 운영과 작업 격리](../verification/PHASE532_VERIFICATION.md)도 통과했다. [4.5.5 거래 안전 재시험](../verification/PHASE455_RETEST.md)을 통과했다. [5.4 키움 모의 서버 시험](../verification/PHASE54_KIWOOM.md)에서 일반 국내주식 모의 계좌의 매수 체결, 정정·취소, 비용과 잔고까지 확인했다. 일반 실행과 재시작 시 거래는 꺼져 있다.
+**미국 주식 5.5~5.7**　설정의 연결 설정에서 [미국 모의투자](US_PAPER.md)를 엽니다. 키움 미국 모의와 Alpaca Paper에서 조회한 1분봉, 예상 매매 수수료, 달러 잔고와 원화 환산액을 비교할 수 있습니다. [통합 시험 결과와 정규장 검증 범위](../verification/PHASE55_57.md)를 확인하세요.
+
+**국내 5.4 단일 종목 모의 연동 검증 완료. [5.4 로컬 사전 개발](../verification/PHASE54_LOCAL_VERIFICATION.md)과 병행 작업 [A~D](../verification/PHASE54_ABCD.md), [E~G](../verification/PHASE54_EFG.md)의 로컬 통합 검증을 마쳤다.** [5.2.3 실수신과 5.3.1 무주문 판단·재생](../verification/PHASE52_VERIFICATION.md#장중-실수신과-무주문-판단)을 통과했다. [5.3.2 트레이 운영과 작업 격리](../verification/PHASE532_VERIFICATION.md)도 통과했다. [4.5.5 거래 안전 재시험](../verification/PHASE455_RETEST.md)을 통과했다. [5.4 키움 모의 서버 시험](../verification/PHASE54_KIWOOM.md)에서 일반 국내주식 모의 계좌의 매수 체결, 정정·취소, 비용과 잔고까지 확인했다. 일반 실행과 재시작 시 거래는 꺼져 있다.
 
 **4.6 연구 진행 중**　[73건 조사와 실험 재계산](../research/RESEARCH_EVIDENCE.md)을 반영한 [전략 검증](RL_STUDIO.md#46-전략-검증)을 추가했다. 당일 청산과 익일 이월, 거래 비용과 대조군을 합성 자료로 비교한다. [장 전 점검과 다음 순서](../plans/PREMARKET.md)를 확인한다.
 
@@ -31,7 +39,8 @@ ARGOS는 모의 계좌에서 직접 거래하고, 같은 시세에서 매매 규
 | **4.6.1~4.6.2** | [시점·대조 표본과 체결·계좌](../plans/PHASE46_PROTOCOL.md#461-시점과-대조-표본) | 합성 검증 완료 | 시점·선정 편향, 청산·이월 원장 및 비용별 체결 대조 |
 | **4.6.3~4.6.5** | [선정·매매·위험·결합 효과](../plans/PHASE46_PROTOCOL.md#463-선정-효과) | 합성 대조 구현 | 매번 갱신되는 계좌에서 재판단, 무거래 진단과 노출 대조. 실뉴스·일봉 순위는 대기 |
 | **4.6.6** | [순차 검증과 실험 관리](RL_STUDIO.md#순차-검증-실험실) | 합성·보관 분봉 연결 완료 | [과거 시세](HISTORY.md), 버전별 비교, 마지막 구간 봉인, JSON과 CSV 재계산. 실자료 후보 심사 대기 |
-| 5단계 | 증권사 모의 연동과 운영 화면 | [단일 종목 검증 완료](../plans/PHASE5_PROTOCOL.md) | 5.2 시세 수집 → 5.3 주문 없는 실시간 관찰 → 5.4 키움 모의 주문·대조 |
+| **4.6 후속 L** | [기준 전략 비교](RL_STUDIO.md#기준-전략-비교) | [로컬 검증 완료](../verification/PHASE46_L.md) | 같은 실행의 현금·보유·규칙·학습 전략 비교. 실제 시세 평가 대기 |
+| 5단계 국내 | 증권사 모의 연동과 운영 화면 | [단일 종목 검증 완료](../plans/PHASE5_PROTOCOL.md) | 5.2 시세 수집 → 5.3 주문 없는 실시간 관찰 → 5.4 키움 모의 주문·대조 |
 | **5.1** | **증권사 어댑터·로컬 모의 서버** | **[로컬 검증 완료](../verification/PHASE51_VERIFICATION.md)** | 응답 유실 3종, 중지 뒤 체결, 정정·취소, 장애 5종과 재시작 대조. 자동 재전송 0건 |
 | **5.2** | **키움 모의 시세 수집·재생** | **[장중 검증 통과](../verification/PHASE52_VERIFICATION.md#장중-실수신과-무주문-판단)** | 인증·과거 분봉·구독과 실시간 수신 및 재생 대조를 확인했다. |
 | 5.2.1 | [봉 확정과 정정](../plans/PHASE5_PROTOCOL.md#521-봉-확정과-정정) | [로컬 검증 완료](../verification/PHASE522_VERIFICATION.md) | 종목별 마감과 입력 순번 고정, 정정 거래량 불일치 차단 |
@@ -41,6 +50,8 @@ ARGOS는 모의 계좌에서 직접 거래하고, 같은 시세에서 매매 규
 | 5.3.1 | [주문 없는 판단](../plans/PHASE5_PROTOCOL.md#531-판단과-재생) | [장중 통과](../verification/PHASE52_VERIFICATION.md#장중-실수신과-무주문-판단) | 유지 1회와 보류 2회 재현, 외부 주문 0건 |
 | 5.3.2 | [운영 화면과 작업 격리](../plans/PHASE5_PROTOCOL.md#532-운영-화면과-작업-격리) | [통과](../verification/PHASE532_VERIFICATION.md) | 트레이 무접속 125초 동안 600틱 추가 수신, 학습 중지와 재시작 후 판단 재생 확인 |
 | 5.4 | [키움 모의 주문](../plans/PHASE5_PROTOCOL.md#54-키움-모의-주문과-계좌-대조) | [키움 모의 서버 통과](../verification/PHASE54_KIWOOM.md) | 별도 계좌의 거절 대조와 일반 국내주식 계좌의 매수 1주 체결, 다른 1주 정정·취소, 수수료·잔고 및 재시작 대조 |
+| 5.5~5.7 | [미국 모의 연동](US_PAPER.md) | [양사 잔고·과거 분봉 대조 통과](../verification/PHASE55_57.md) | 실제 정규장 수신 대기, 미국 주문 차단 |
+| 5.7.4 | [시장 환경](MARKET_CONTEXT.md) | [검증 기록](../verification/PHASE574.md) | 국내 지수·업종, 미국 지수와 추종 ETF, 참고 환율, 시점별 자료 결합 |
 | 6단계 | 실계좌 조회와 전환 승인 | 예정 | 실주문을 차단한 상태에서 계좌 조회와 승인 절차 검증 |
 | 7단계 | 제한된 실전 시험과 운영 | 예정 | 별도 사용자 승인 후 정해진 한도 안에서 실주문 시험 |
 
@@ -62,11 +73,13 @@ ARGOS는 모의 계좌에서 직접 거래하고, 같은 시세에서 매매 규
 
 검증 전용 세션에서는 트레이 일시정지 또는 **매매 관찰 → 관찰 중지**로 신규 판단을 중지한다. 이미 송신한 주문이 있다면 미체결과 실제 모의 잔고를 먼저 확인한다. 접수 결과가 모호하면 재전송하지 않는다.
 
+**AI 스튜디오 → [PPO 실험](RL_EXPERIMENTS.md)**에서 전용 학습 환경을 확인하고 분봉, 시드, 모델 크기와 비용을 지정한다. 기본 합성 예제에는 증권사 계정이 필요 없다.
+
 ### 다음 개발 순서
 
 1. [5.3.2 검증 기록](../verification/PHASE532_VERIFICATION.md)은 기본 프로필의 **매매 관찰**에서 12월 21일 09시 27분에 시작한 기록을 선택해 확인한다. 앞서 통과한 5.2.3과 5.3.1을 다시 확인하려면 Windows 소스 폴더의 [Argos-Intraday.cmd](../../Argos-Intraday.cmd)로 수집부터 새 프로세스 재생까지 진행할 수 있다. Enter는 임시 폴더에서 오프라인 연습만 수행한다.
-2. 다음 키움 모의 주문도 [거래 안전 시험](OPS.md#54-모의-주문-전-안전-시험)과 사용자의 별도 승인 범위에서만 허용한다. 실계좌 연결은 6단계 조회 전용부터 검토한다.
-3. [4.6 순차 검증 A~F](../verification/PHASE46_FORWARD.md)와 [후속 G](../verification/PHASE46_HISTORY.md), [H~K](../verification/PHASE46_HK.md)의 로컬 검증을 완료했다. 다음은 실제 선정 전 모집단, 구독·체결 기록과 휴장·권리변동 정보 확보다.
+2. 다음 키움 모의 주문도 [거래 안전 시험](OPS.md#54-모의-주문-전-안전-시험)과 사용자의 별도 승인 범위에서만 허용한다. 모의 연구에는 실계좌가 필요 없다. 6단계 조회는 실계좌 전환을 선택한 경우에 검토한다.
+3. [4.6 순차 검증 A~F](../verification/PHASE46_FORWARD.md)와 [후속 G](../verification/PHASE46_HISTORY.md), [H~K](../verification/PHASE46_HK.md), [L](../verification/PHASE46_L.md), [M~O](../verification/PHASE46_MNO.md)의 로컬 검증을 완료했다. 다음은 실제 선정 전 모집단, 구독·체결 기록과 휴장·권리변동 정보 확보다.
 
 ## 저장소 한 번에 받기
 
@@ -209,7 +222,7 @@ git submodule status --recursive
 
 ## 소스 실행과 검증
 
-소스 실행 환경은 Python 3.13을 권장한다. 표준 라이브러리의 SQLite `serialize()`와 `deserialize()`가 필요하다. 전체 테스트에는 Node.js 20 이상도 필요하다. 소스에서 키움 실시간 구독을 사용할 때는 `python -m pip install websockets==15.0.1`로 설치한다. Windows 실행 파일에는 포함돼 있다.
+소스 실행 환경은 Python 3.13을 권장한다. 표준 라이브러리의 SQLite `serialize()`와 `deserialize()`가 필요하다. 전체 테스트에는 Node.js 20 이상도 필요하다. Windows 소스 실행 시 뉴욕 거래일 처리, 실시간 구독과 호가 저장에 필요한 패키지를 `python -m pip install tzdata==2025.2 websockets==15.0.1 duckdb==2.0.1`로 설치한다. Windows 실행 파일에는 포함돼 있다.
 
 ```powershell
 python -B argos_app.py
@@ -221,7 +234,7 @@ python -B verify.py
 배포 파일은 Git에 넣지 않는다. Windows의 별도 빌드 환경에서 다음 명령으로 프로젝트 루트에 다시 만든다.
 
 ```powershell
-python -m pip install pyinstaller==6.17.0 websockets==15.0.1
+python -m pip install pyinstaller==6.17.0 websockets==15.0.1 tzdata==2025.2 duckdb==2.0.1
 python -B build_windows.py
 ```
 

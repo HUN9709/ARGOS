@@ -123,3 +123,60 @@ class ExportReplayTests(unittest.TestCase):
         bad = subprocess.run(command, cwd=self.root, capture_output=True, timeout=60)
         self.assertEqual(bad.returncode, 2)
         self.assertNotIn(b"do-not-echo-this", bad.stdout+bad.stderr)
+
+    def test_benchmark_cli_emits_verified_summary_only(self):
+        command = [sys.executable, "-B", str(Path(verifier.__file__).resolve()), str(self.path), "--benchmark"]
+        self.store(self.final)
+        good = subprocess.run(command, cwd=self.root, capture_output=True, timeout=60)
+        self.assertEqual(good.returncode, 0, good.stderr)
+        table = json.loads(good.stdout)
+        self.assertEqual((table["phase"], table["source"], table["days"]), ("final", "synthetic", 4))
+        self.assertEqual(table["config"], self.final["registration"]["config"])
+        self.assertEqual(len(table["rows"]), 6)
+        self.assertNotIn("selection", table)
+        changed = deepcopy(self.final)
+        changed["report"]["rows"][0]["return_pct"] += 1
+        self.store(changed)
+        failed = subprocess.run(command, cwd=self.root, capture_output=True, timeout=60)
+        self.assertEqual((failed.returncode, failed.stdout), (2,b""))
+
+    def test_compare_uses_paired_seed_differences_and_does_not_rank(self):
+        from app.argos_benchmark import compare
+        report = deepcopy(self.final["report"])
+        rows = {(r["strategy"], r["seed"]): r for r in report["rows"]}
+        for seed, held, rule in zip(forward.SEEDS, [0, 5, 12], [6, 4, 10]):
+            rows["hold", seed]["return_pct"] = held
+            rows["rule", seed]["return_pct"] = rule
+        report["rows"].reverse()
+        before = deepcopy(report)
+        data = compare(report, self.final["registration"])
+        self.assertEqual(before, report)
+        self.assertEqual([r["strategy"] for r in data["rows"]], ["cash", *forward.STRATEGIES])
+        cash, hold, rule = data["rows"][:3]
+        self.assertEqual(cash["excess_hold_pp"], -5)
+        self.assertEqual(hold["excess_hold_pp"], 0)
+        self.assertEqual(rule["return_pct"], 6)
+        self.assertEqual(rule["excess_hold_pp"], -1)
+        self.assertEqual((rule["low_pct"],rule["high_pct"]), (4,10))
+
+    def test_reject_changed_conditions_before_exposing_table(self):
+        for field in ("costs", "date", "latency_ms", "initial", "policy", "equity", "duplicate", "dataset"):
+            data = deepcopy(self.final)
+            account = data["evidence"][0]["accounts"][0]
+            if field == "costs":
+                account["costs"]["fee_bps"] += 1
+            elif field == "date":
+                account["days"][0]["day"] = "2001-01-01"
+            elif field == "equity":
+                account["days"][0]["equity"] += 1
+            elif field == "duplicate":
+                data["report"]["rows"][1] = data["report"]["rows"][0]
+            elif field == "dataset":
+                data["report"]["dataset"] = "kiwoom_mock"
+            elif field == "policy":
+                account["policy"] = "liquidate"
+            else:
+                account[field] += 1
+            with self.subTest(field=field), patch.object(forward,"_fit",side_effect=AssertionError):
+                with self.assertRaises(ValueError):
+                    verifier.verify(self.store(data), benchmark=True)

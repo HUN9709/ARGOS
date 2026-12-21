@@ -68,7 +68,7 @@ def _validate(key, secret):
     return key, secret
 
 
-def _paste_template(account, *, service=None):
+def _paste_template(account, *, service=None, us=None):
     """Standard Win32 dialog template in dialog units, scaled with the system font."""
     static, edit, button = 0x82, 0x81, 0x80
     tab, password, edge = 0x10000, 0x20 | 0x80, 0x200
@@ -87,10 +87,29 @@ def _paste_template(account, *, service=None):
     ]
 
     caption = "ARGOS · 키움 모의투자 키 등록"
-    if service:
+    if us:
+        alpaca = us == "alpaca"
+        name = "Alpaca Paper" if alpaca else "키움 미국주식 모의투자"
+        caption = "ARGOS · " + name + " 키 등록"
+        controls = [
+            (static, 104, 0, 0, 12, 7, 296, 12, name + " 전용   ·   " + account),
+            (static, 105, 0, 0, 12, 21, 296, 22,
+             ("Paper 계좌의 두 값만 입력하세요. Live 키는 금지됩니다." if alpaca else
+              "해외주식 모의 계좌의 두 값만 복사해 넣으세요. 국내·실전 키는 사용하지 마세요.")),
+            (static, 106, 0, 0, 12, 45, 296, 11, "Key ID" if alpaca else "App Key"),
+            (edit, 101, tab | password, edge, 12, 57, 296, 16, ""),
+            (static, 107, 0, 0, 12, 77, 296, 11, "Secret Key" if alpaca else "App Secret"),
+            (edit, 102, tab | password, edge, 12, 89, 296, 16, ""),
+            (static, 108, 0, 0, 12, 114, 186, 13, "미국 모의 계좌번호 끝 4자리"),
+            (edit, 109, tab | password, edge, 204, 111, 104, 16, ""),
+            (static, 103, 0, 0, 12, 135, 296, 26,
+             "이 PC의 Windows 자격 증명 관리자에 저장합니다. 키 등록만으로 주문이나 조회를 시작하지 않습니다."),
+            *controls[-2:],
+        ]
+    elif service:
         caption = f"ARGOS · {service} API 키 등록"
         controls = [
-            (static, 104, 0, 0, 12, 10, 296, 13, f"기업 뉴스 연구 전용   ·   프로필   {account}"),
+            (static, 104, 0, 0, 12, 10, 296, 13, ("호가" if service == "TypeSafe Jev" else "기업 뉴스") + f" 연구 전용   ·   프로필   {account}"),
             (static, 105, 0, 0, 12, 27, 296, 25,
              f"{service} 콘솔에서 발급한 API 키 하나를 붙여넣으세요.\r\n증권사 키, 계좌 정보, 로그인 비밀번호는 입력하지 마세요."),
             (static, 106, 0, 0, 12, 59, 296, 11, service + " API Key"),
@@ -145,7 +164,7 @@ def _present_dialog(user, hwnd):
     user.SetForegroundWindow(hwnd)
 
 
-def _paste_dialog(stop, account, show, *, service=None, validate=_validate):
+def _paste_dialog(stop, account, show, *, service=None, validate=_validate, us=None):
     """Only the local application sees the values. Windows handles Ctrl+V in the focused edit."""
     user = ct.WinDLL("user32", use_last_error=True)
     module = ct.WinDLL("kernel32").GetModuleHandleW
@@ -162,7 +181,7 @@ def _paste_dialog(stop, account, show, *, service=None, validate=_validate):
     user.SetDlgItemTextW.argtypes = [wt.HWND, ct.c_int, wt.LPCWSTR]
     user.SetWindowPos.argtypes = [wt.HWND, wt.HWND, ct.c_int, ct.c_int, ct.c_int, ct.c_int, wt.UINT]
     result = []
-    fields = (101,) if service else (101, 102)
+    fields = (101, 102, 109) if us else ((101,) if service else (101, 102))
     raised_until = 0.0
 
     def finish(hwnd, code):
@@ -203,6 +222,9 @@ def _paste_dialog(stop, account, show, *, service=None, validate=_validate):
                         user.GetDlgItemTextW(hwnd, field, buf, len(buf))
                     result.append(validate(*(buf.value.strip() for buf in buffers)))
                 except KeyErrorLocal:
+                    if us:
+                        user.SetDlgItemTextW(hwnd, 103, "모의 키 두 값과 계좌 끝 4자리를 확인해 주세요.")
+                        return 1
                     user.SetDlgItemTextW(hwnd, 103, f"{service} 전용 API 키 형식을 확인하세요." if service else
                                           "App Key와 App Secret을 확인하세요. 서로 다른 두 값을 각각 입력해 주세요.")
                     return 1
@@ -215,7 +237,8 @@ def _paste_dialog(stop, account, show, *, service=None, validate=_validate):
             # Do not let ctypes print exceptions from a native callback.
             return finish(hwnd, -1)
 
-    code = user.DialogBoxIndirectParamW(module(None), _paste_template(account, service=service), None, dialog, 0)
+    template = _paste_template(account, us=us) if us else _paste_template(account, service=service)
+    code = user.DialogBoxIndirectParamW(module(None), template, None, dialog, 0)
     if code == -1:
         raise KeyErrorLocal("Windows 키 등록 창을 열 수 없습니다.")
     if code != 1 or not result:
@@ -262,7 +285,7 @@ class CredentialStore:
         api.CredFree.restype = None
         return api
 
-    def _read(self, *, check=False):
+    def _read(self, *, check=False, stamp=False):
         api = self._api()
         ptr = ct.POINTER(_Credential)()
         if not api.CredReadW(self.target, _GENERIC, 0, ct.byref(ptr)):
@@ -272,6 +295,9 @@ class CredentialStore:
                 raise KeyErrorLocal("키움 모의투자 키를 먼저 등록하세요.")
             raise KeyErrorLocal(_VAULT)
         try:
+            if stamp:
+                written = ptr.contents.LastWritten
+                return (written.dwHighDateTime, written.dwLowDateTime)
             if check:
                 return True
             buf = ptr.contents

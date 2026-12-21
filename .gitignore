@@ -3,6 +3,8 @@ __pycache__/
 .pytest_cache/
 .venv/
 .argos-backups/
+argos-depth/
+*.parquet
 .argos-health/
 .argos-mock54/
 .codex-remote-attachments/
@@ -27,3 +29,22 @@ build/
 dist/
 Argos.exe
 argos-history-*.csv
+argos-rl/
+argos-rl-*.json
+
+# Local weights, checkpoints and policy exports
+*.safetensors
+*.ckpt
+*.pt
+*.pth
+*.onnx
+*.h5
+*.keras
+*.gguf
+*.pkl
+*.joblib
+*.policy.json
+*.weights
+pytorch_model*.bin
+rl-models/
+checkpoints/

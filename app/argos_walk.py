@@ -101,10 +101,15 @@ def _bar(code, day, clock, seq, opening, high, low, close, volume):
                 close=close, volume=volume, **clock)
 
 
+def session_start(index):
+    """Map a synthetic split index to its date without generating any prices."""
+    week, weekday = divmod(index, 5)
+    return _START + timedelta(days=week*7 + weekday)
+
+
 def _session(index, prices, seed):
     """Advance the tape in receipt order. A print belongs to the next minute's open."""
-    week, weekday = divmod(index, 5)
-    start = _START + timedelta(days=week*7 + weekday)
+    start = session_start(index)
     date = start.date().isoformat()
     rng = Random(f"{VERSION}/{seed}/{date}")
     common_gap = rng.randint(-60, 60)

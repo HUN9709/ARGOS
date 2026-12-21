@@ -1,4 +1,5 @@
 """Run all offline suites from any directory. Requires Node.js and Python."""
+import argparse
 from pathlib import Path
 import subprocess
 import sys
@@ -8,6 +9,14 @@ from app.argos_modules import REPOSITORIES, directory
 
 def main():
     root = Path(__file__).resolve().parent
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--with-rl",action="store_true",help="Run the AI module in the local PyTorch environment.")
+    args = parser.parse_args()
+    ai = root/"local"/"rl-env"/("Scripts/python.exe" if sys.platform=="win32" else "bin/python")
+    if args.with_rl:
+        if not ai.is_file():
+            sys.exit("Prepare the dedicated RL environment first. See modules/argos-ai/RL_INSTALL.md.")
+        subprocess.run([str(ai),"-I","-B","-c","import torch,numpy,safetensors,psutil"],check=True)
     commands = []
     for name in REPOSITORIES:
         folder = directory(name)
@@ -22,7 +31,8 @@ def main():
         else:
             if not list(folder.glob("test_*.py")):
                 sys.exit(f"No tests: {name}")
-            commands.append((folder, [sys.executable, "-B", "-m", "unittest", "discover"]))
+            python = str(ai) if args.with_rl and name=="ai" else sys.executable
+            commands.append((folder, [python, "-B", "-m", "unittest", "discover"]))
     commands.append((root, [sys.executable, "-B", "-m", "unittest", "discover", "-s", "tests"]))
     failures = []
     for folder, command in commands:

@@ -17,6 +17,11 @@ ENTRIES = {
         "data.lab_data", "data.kiwoom", "data.quote_tape", "data.headlines", "ai.learning", "trading.performance",
         "investment.observation", "trading.rehearsal", "trading.kiwoom_orders", "trading.kiwoom_mock54",
         "controller.research_work", "ai.memory",
+        "data.sessions", "data.kiwoom_us", "data.alpaca_us", "trading.us_book", "trading.us_fees",
+        "data.market_context", "data.kr_indices", "data.global_indices",
+        "controller.recipes", "ai.theme_suggest", "ai.theme_intent", "investment.theme_candidates", "data.theme_catalog",
+        "ai.policy_artifact", "investment.policy_signal", "trading.policy_book",
+        "data.book_feed", "investment.microstructure", "ai.jev", "data.depth_codec",
     )
 }
 

@@ -61,6 +61,8 @@ class HistoryRegular(unittest.TestCase):
         return state
 
     def test_history_auction_walk_final_and_independent_recalculation(self):
+        from app.argos_benchmark import compare
+
         st = self.send("prepare",**self.fields, regular=self.options)
         m = self.h.freeze(st["quality"]["token"])
         self.assertEqual(st["quality"]["auction_dates"],m["dates"])
@@ -74,13 +76,37 @@ class HistoryRegular(unittest.TestCase):
         with self.assertRaises(ValueError):
             book_for(reg["plan"]["schedule"],m,full,False)
         for phase in ("walk","final"):
-            payload = dict(phase=phase,run_id="b"*32,registration=reg,rows=prefix if phase=="walk" else full)
+            payload = dict(phase=phase,run_id=("b" if phase=="walk" else "c")*32,
+                           registration=reg,rows=prefix if phase=="walk" else full)
             if phase=="final":
                 payload.update(selection=result["selection"], selection_id=result["report"]["selection_id"])
             result = experiment(payload, lambda *_:None)
             verify_result(result,reg,phase,payload["run_id"],payload.get("selection_id"))
             self.assertTrue(all(a["diagnostics"]["valuation_only"]==2 for a in result["evidence"][0]["accounts"]))
             self.assertEqual(len(result["report"]["rows"]),15)
+            with self.subTest(phase=phase):
+                table = compare(result["report"],reg)
+                self.assertEqual(table["source"],"kiwoom_mock")
+                self.assertEqual(table["data_id"],self.fields["dataset_id"])
+                self.assertEqual(table["symbols"],["005930"])
+                # A scheduled halt is not a missing session. Neither it nor training
+                # dates belong to either result, and the walk never opens Friday.
+                day = "2022-01-06" if phase == "walk" else "2022-01-07"
+                self.assertEqual((table["start"],table["end"],table["days"]),(day,day,1))
+                self.assertEqual(table["skipped_days"],0)
+                self.assertCountEqual([row["strategy"] for row in table["rows"]],
+                                      ["cash","hold","rule","trade_q","scaled","risk_q"])
+                by_name = {row["strategy"]:row for row in table["rows"]}
+                cash = by_name["cash"]
+                for key in ("return_pct","max_drawdown_pct","costs","fills"):
+                    self.assertEqual(cash[key],0)
+                for name in reg["plan"]["strategies"]:
+                    group = [r for r in result["report"]["rows"] if r["strategy"]==name]
+                    row = by_name[name]
+                    self.assertEqual(row["seeds"],len(group))
+                    self.assertEqual(row["idle_seeds"],sum(r["fills"]==0 for r in group))
+                    self.assertAlmostEqual(row["excess_hold_pp"],
+                                           row["return_pct"]-by_name["hold"]["return_pct"])
         with TemporaryDirectory() as tmp:
             data, report = Path(tmp)/"source.csv", Path(tmp)/"report.json"
             data.write_bytes(self.h.export(m["id"]).encode("utf8"))
@@ -90,6 +116,26 @@ class HistoryRegular(unittest.TestCase):
             report.write_text(json.dumps(result),encoding="utf8")
             with self.assertRaises(ValueError):
                 verify(report,data)
+
+    def test_benchmark_warns_about_missing_session_without_counting_it_as_a_halt(self):
+        from app.argos_benchmark import compare
+
+        # The same fixture without Wednesday's bars or any declared halt.
+        lines = self.h.export(self.fields["dataset_id"]).splitlines()
+        text = "\n".join(line for line in lines if ",2022-01-05," not in line)
+        data = self.send("csv",csv=text,basis="raw",replace=False)["last"]["summary"]
+        fields = dict(self.fields,dataset_id=data["id"])
+        st = self.send("prepare",**fields,regular=dict(self.options,calendar_csv=""))
+        self.assertEqual(st["quality"]["missing_dates"],["2022-01-05"])
+        market = self.h.freeze(st["quality"]["token"])
+        reg = dict(config=self.cfg,plan=plan(self.cfg,market))
+        payload = dict(phase="walk",run_id="d"*32,registration=reg,rows=self.h.selected_rows(reg,False))
+        result = experiment(payload,lambda *_:None)
+        table = compare(result["report"],reg)
+        self.assertEqual((table["source"],table["data_id"]),("csv",data["id"]))
+        self.assertEqual((table["start"],table["end"]),("2022-01-06","2022-01-06"))
+        self.assertEqual(table["skipped_days"],1)
+        self.assertRegex(" ".join(table["warnings"]),r"누락|결측|불완전")
 
     def test_registration_binds_cadence_calendar_and_costs(self):
         st = self.send("prepare", **self.fields, regular=self.options)

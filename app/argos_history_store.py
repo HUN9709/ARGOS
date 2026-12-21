@@ -351,6 +351,24 @@ class Store:
             return dict(summary=summary, rows=rows)
 
     @_public
+    def latest_minutes(self, dataset_id, symbols):
+        """Check the complete input digest but retain only the last session for chosen symbols."""
+        with self._open() as (db, catalog, _):
+            _check(_identity(dataset_id) and dataset_id in catalog)
+            summary = catalog[dataset_id]
+            _check(summary["interval"] == "1m" and summary["basis"] == "raw")
+            wanted = {_symbol(code) for code in symbols}
+            latest = {}
+            for value in _snapshot(db, catalog, dataset_id):
+                day, minute, code = _HEAD.unpack_from(value)
+                if code not in wanted or minute >= 930:
+                    continue
+                if code not in latest or latest[code][0] != day:
+                    latest[code] = day, []
+                latest[code][1].append(_unpack(value, "1m"))
+            return [item for _, rows in latest.values() for item in rows]
+
+    @_public
     def export(self, dataset_id):
         with self._open() as (db, catalog, _):
             _check(_identity(dataset_id) and dataset_id in catalog)
