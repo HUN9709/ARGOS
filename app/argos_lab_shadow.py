@@ -25,9 +25,9 @@ _ROOT = Path(__file__).resolve().parents[1]
 _LAB = _ROOT / "argos-lab"
 _PINS = {
     # Manifest + source digest of the reviewed, declaration-only PPO subclasses.
-    "ppo": "912f71762ae11a73777085c92e7b843703cee9199199fd9639409eaa5a50f1f0",
-    "recurrent_ppo": "d67b373bd916399699d42bc28565d6289c07d46ed232f0a741f6c6783d0c2dd8",
-    "staged_ppo": "a61957c591778993beb76eb0a375cb2e08ae7db9f7d5f627f4fc7827e78700eb",
+    "ppo": "e55df2363be385dc666fae034b146d2f272cc76b0b412df3822eb6e7297e27cf",
+    "recurrent_ppo": "48738673a1cd4691dede158e3166ed527655a1d55b07dfca448123fb994487cc",
+    "staged_ppo": "277a3c49da5613622d02d6527fd616583eb9d0a79e9ae9b813e3bd5b7924f2a1",
 }
 
 
@@ -141,8 +141,14 @@ def _compatible(job, payload, controller):
                and set(policy) == {"schema", "kind", "model", "spec", "sha256"}
                and type(policy["schema"]) is int and policy["schema"] == 1 and policy["kind"] == "policy"
                and policy["sha256"] == digest({k: v for k, v in policy.items() if k != "sha256"}))
+        from argos_research_lab.compatibility import effective_inputs
+        declared = dataset.input_spec(effective_inputs(project, spec))
         _check(policy["spec"]["recurrent"] == (name == "recurrent_ppo")
-               and policy["spec"]["account"] == spec["account"] and spec["inputs"] == project["inputs"])
+               and policy["spec"]["account"] == spec["account"]
+               and policy["spec"]["inputs"] == declared
+               and payload["preprocessing"]["contract"]["spec"] == declared
+               and policy["spec"]["market_dim"] == sum(g["dimension"] for g in declared["inputs"])
+               and policy["spec"]["account_fields"] == [k for k in declared["account"] if k != "held"])
     else:
         return False
     engine = digest({p.name: p.read_text(encoding="utf-8")
@@ -190,7 +196,7 @@ def _step(request, job, payload):
         torch.set_num_threads(spec["training"]["threads"])
         algorithm = tensor.PPOAlgorithm()
         algorithm.recurrent = project["id"] == "recurrent_ppo"
-        algorithm.input_spec = project["inputs"]
+        algorithm.input_spec = spec["inputs"]
 
         def factory():
             return tensor.predictor(algorithm, payload["policy"], device="cpu")

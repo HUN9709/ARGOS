@@ -14,7 +14,7 @@ PYTHON = ENV / "Scripts" / "python.exe"
 BUILDS = {"cuda": "cu128", "cpu": "cpu"}
 # PyTorch for Windows and the ARGOS worker, including the dependencies of Jinja2 and SymPy.
 PACKAGES = {
-    "numpy": "2.3.5", "safetensors": "0.6.2", "psutil": "7.1.3",
+    "numpy": "2.3.5", "safetensors": "0.6.2", "psutil": "7.1.3", "packaging": "26.4",
     "setuptools": "80.9.0", "filelock": "4.7.0", "typing-extensions": "4.16.0",
     "sympy": "1.14.0", "mpmath": "1.3.0", "networkx": "3.7",
     "jinja2": "3.1.6", "markupsafe": "3.0.4", "fsspec": "2026.9.0",

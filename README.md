@@ -21,6 +21,16 @@
 | **전략 연구** | 4.6 후속 A~L 로컬 검증 완료 | [분봉 수집·보관](docs/verification/PHASE46_HISTORY.md), [순차 검증](docs/verification/PHASE46_FORWARD.md), [이어받기·달력·정규장·분할 체결](docs/verification/PHASE46_HK.md), [현금과 5개 전략 비교](docs/verification/PHASE46_L.md)를 연결했습니다. 실자료 성과 판정은 보류했습니다. |
 | **주문** | 일반 실행 시 거래 꺼짐 | 키움 모의 주문은 별도 승인한 검증 실행으로 제한합니다. **운영 현황 → 키움 모의 계좌 잔고 보기 → 키움 잔고 새로고침**에서 잔액과 대조 결과를 확인할 수 있습니다. 실전 주문은 잠겨 있습니다. |
 
+## Python 환경
+
+[기준 버전](.python-version)은 Windows x64 CPython 3.13.9이며 [지원 범위](pyproject.toml)는 3.13이다. 저장소 루트에서 PowerShell 7으로 `.\setup.ps1`을 실행하면 [기본 의존성](requirements.txt)을 새 `.venv`에 설치하고 검사한다. 다른 인터프리터는 `-PythonExe D:\Python313\python.exe`로 지정한다. 기존 경로는 변경하지 않는다. 별도 경로는 `-Environment D:\venvs\argos`, 오프라인 휠 폴더는 `-Wheelhouse D:\wheels`로 선택한다.
+
+스크립트를 실행할 수 없다면 `py -3.13 -m venv .venv` 후 `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`를 실행한다. 아래 예시의 `python` 자리에 가상환경의 `.\.venv\Scripts\python.exe`를 사용한다.
+
+`-Profile dev`는 [개발·시험](requirements-dev.txt)용 `.venv-dev`를 만든다. `-Profile build`는 [빌드](requirements-build.txt)용 `.venv-build`를 만든다. 전체 검증에는 Node.js 20 이상이 필요하다.
+
+학습 환경은 `.\setup.ps1 -Profile cpu` 또는 `.\setup.ps1 -Profile cu128`로 따로 만든다. 기본 대상 경로는 `local\rl-env`다. `verify.py --with-rl`이 이 경로를 사용한다. [Kronos 파일과 기존 환경 점검](modules/argos-ai/RL_INSTALL.md)은 별도 절차다. 직접 설치한다면 새 가상환경에서 [공통 패키지](requirements-rl.txt)를 먼저 설치한 뒤 [CPU](requirements-rl-cpu.txt) 또는 [CUDA 12.8](requirements-rl-cu128.txt) 중 한 파일만 선택해 별도 `pip install -r` 명령으로 설치한다. PyTorch 전용 인덱스와 PyPI 설치를 분리한다.
+
 ## 빠른 시작
 
 Git과 Python 3.13이 있는 Windows에서 실행하세요. 합성 실험에는 API 키가 필요 없습니다.
@@ -28,15 +38,15 @@ Git과 Python 3.13이 있는 Windows에서 실행하세요. 합성 실험에는 
 ```powershell
 git clone --recurse-submodules https://github.com/HUN9709/ARGOS.git
 Set-Location ARGOS
-python -m pip install tzdata==2025.2 websockets==15.0.1 duckdb==2.0.1
-python -B argos_app.py
+.\setup.ps1
+.\.venv\Scripts\python.exe -B argos_app.py
 ```
 
 이미 복제했다면 프로젝트 폴더에서 `git submodule update --init --recursive`로 여섯 모듈을 받으세요. [소스 검증과 Windows 빌드 방법](docs/guide/USAGE.md#소스-실행과-검증)도 제공합니다.
 
 선택 사항인 **ARGOS Lab**은 별도의 비공개 저장소입니다. 위 명령은 Lab을 건너뜁니다. 접근 권한이 있는 연구자는 ARGOS 폴더에서 `git submodule update --init --checkout -- argos-lab`으로 고정된 버전을 받은 뒤 `argos-lab/README.md`를 참고하세요. 상위 저장소를 갱신한 뒤에도 같은 명령으로 Lab 버전을 맞출 수 있습니다.
 
-Lab에서 새 정책을 작성할 때는 [강화학습 알고리즘 개발 지침](https://github.com/HUN9709/argos-lab/blob/41c7d6b3248190ef77241f0595db3dfa4ddcc3db/RL_ALGORITHM_GUIDE.md)을 참고하세요. 단일 종목 Q와 다종목 PPO의 보상을 바꾸고 새 프로세스에서 판단을 재현하는 실습입니다. Windows 실행본은 `ArgosLab.exe --tray`로 알림 영역에서 시작할 수 있습니다. [트레이와 학습 검증 결과](docs/verification/ARGOS_LAB_03_10.md)도 확인할 수 있습니다.
+Lab에서 새 정책을 작성할 때는 [강화학습 알고리즘 개발 지침](https://github.com/HUN9709/argos-lab/blob/b124c853d5a6322ac8a3767ea0adeb3d3144818c/RL_ALGORITHM_GUIDE.md)을 참고하세요. 단일 종목 Q와 다종목 PPO의 보상을 바꾸고 새 프로세스에서 판단을 재현하는 실습입니다. Windows 실행본은 `ArgosLab.exe --tray`로 알림 영역에서 시작할 수 있습니다. [트레이와 학습 검증 결과](docs/verification/ARGOS_LAB_03_10.md)도 확인할 수 있습니다.
 
 ### 처음 해볼 실험
 

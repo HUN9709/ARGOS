@@ -193,6 +193,8 @@ class _Bridge:
                 return dict(state="ok", pages=request.pages, rows=rows, duplicates=request.duplicates)
             except Exception as error:
                 code = getattr(error, "code", "response")
+                if not self.allowed() or code == "cancelled":
+                    code = "guard"
                 return dict(state=code if type(code) is str and code in _ERRORS else "response", pages=request.pages,
                             rows=[], duplicates=0)
 
@@ -216,9 +218,8 @@ def _bounds(scope, date):
     return tuple(int(datetime.combine(d, time.fromisoformat(t), zone).timestamp()) for t in hours)
 
 
-@contextmanager
-def approved(plan, *, confirmed=False, fingerprint=None, feed=None, us=None, cancel=None):
-    """Host-only action. Neither a plan nor an unconfirmed UI event authorizes reads."""
+def _reviewed_scope(plan, confirmed, fingerprint):
+    """Validate a detached copy before accessing a local owner or its credential store."""
     _require(confirmed is True and isinstance(fingerprint, str) and type(plan) is dict, "guard")
     review = json.dumps({k: v for k, v in plan.items() if k != "fingerprint"},
                         sort_keys=True, allow_nan=False, separators=(",", ":"))
@@ -241,6 +242,15 @@ def approved(plan, *, confirmed=False, fingerprint=None, feed=None, us=None, can
                          for s in scope["symbols"]), "guard")
     for date in scope["days"]:
         _bounds(scope, date)
+    return scope
+
+
+@contextmanager
+def approved(plan, *, confirmed=False, fingerprint=None, feed=None, us=None, cancel=None):
+    """Host-only action. Neither a plan nor an unconfirmed UI event authorizes reads."""
+    scope = _reviewed_scope(plan, confirmed, fingerprint)
+    provider = scope["provider"]
+    domestic = provider == "kiwoom_kr"
     owner, flag = (feed, "backfill") if domestic else (us, "context_busy")
     stop = cancel if cancel is not None else Event()
     _require(owner is not None and not stop.is_set(), "guard")

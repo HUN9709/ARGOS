@@ -1,6 +1,31 @@
 # ARGOS Lab 설계 검토와 클래스 구조
 
-**LAB-00~10 로컬 검증 완료**　[검증 기록](../verification/ARGOS_LAB_03_10.md) · [단계별 개발 계획](../plans/ARGOS_LAB_PLAN.md) · [ARGOS 운용 구조](ARCHITECTURE.md) · [4.6 실험 기준](../plans/PHASE46_PROTOCOL.md)
+## Python 실행 환경과 프로젝트 의존성
+
+Lab 0.13에서 저장소의 개발 환경과 실험 작업자의 환경을 분리했다. [설치·복구 절차](../../argos-lab/ENVIRONMENTS.md)와 [검증 기록](../verification/ARGOS_LAB_ENVIRONMENTS.md)을 함께 참고한다.
+
+| 책임 | 구현 | 검증 시점 |
+|---|---|---|
+| 저장소 설치 | 각 저장소의 .python-version, pyproject.toml, requirements 파일, setup.ps1 | 공통 권장 버전과 저장소별 지원 범위를 확인하고 새 환경에서 설치·검사 |
+| 프로젝트 승인 | projects, pins | 선언·소스·선택적 requirements.txt의 실제 바이트를 검사하고 변경 시 재승인 |
+| 추가 설치 | Environments, Approvals | 소스 승인 후 별도 설치 계획을 확인하고 휠 전용 설치. 오프라인이 기본 |
+| 작업자 시작 | runner, env_bootstrap | 작업 공간 및 프로젝트별 전용 venv로 실행. PPO는 공통 학습기에서 허용된 의존성만 참조 |
+| 재현과 비교 | TaskManager, Studies, Batch | 실험마다 설치 패키지와 휠 지문을 검증한 뒤 같은 데이터·비용 등 공통 조건을 대조 |
+
+추가 설치는 새 폴더에서 완료한 후 현재 환경 기록을 교체한다. 사용자의 기존 Python, 운용 앱, 이전 환경은 직접 변경하지 않는다. 악성 코드를 실행할 수 있는 보안 경계로 사용하지 않는다.
+
+## Dataset Manager와 알고리즘 입력
+
+Lab 0.12의 [데이터셋 관리](../../argos-lab/README.md#데이터셋-관리)는 실험 설계와 같은 작업 공간을 쓰는 독립 창이다. 수집 작업과 학습 대기열은 따로 실행한다. 시세 호스트는 사용자가 확인한 모의 공급자·종목·기간·주기·페이지 한도에 한해 열린다. 학습 작업자는 키나 호스트 객체를 전달받지 않는다.
+
+| 책임 | 구현 | 경계 |
+|---|---|---|
+| 공급자 조회 | Collection, ARGOS 시세 호스트 | 1회 승인과 중단, 봉 종료 시각·가격 단위 변환, 누락 및 중복 보고 |
+| 공통 원본 | Catalog, Storage | 임시 메모리 또는 캐시·영구 버전, 출처 확인 후 재사용 |
+| 입력 검사 | compatibility, dataset | 알고리즘 코드 실행 없이 종목·판단 주기·기간·시계열 차원·구간별 시점 수 검사 |
+| 학습·재생 | Studies, tensor_worker | 프로젝트가 허용한 입력만 레시피에 기록하고 학습·재생에서 같은 규격 검사 |
+
+**LAB-00~10 로컬 검증 완료**　[초기 검증 기록](../verification/ARGOS_LAB_03_10.md) · [Dataset Manager 검증](../verification/ARGOS_LAB_DATASET_MANAGER.md) · [단계별 개발 계획](../plans/ARGOS_LAB_PLAN.md) · [ARGOS 운용 구조](ARCHITECTURE.md) · [4.6 실험 기준](../plans/PHASE46_PROTOCOL.md)
 
 첫 연구 질문은 **같은 시점에 선정된 종목을 바로 보유하는 것보다 진입·청산을 학습한 정책이 거래 비용을 빼고도 더 나은가**이다. 하나의 전략 안에서 모든 종목이 하나의 가상 계좌를 공유한다. 비교 전략마다 같은 초기 자본으로 별도 계좌를 만든다.
 
@@ -28,10 +53,10 @@
 
 - 프로젝트 탐색과 승인은 `projects`, 단기 인수 시험은 `inspection`, 등록·복구는 `TaskManager`와 `Registry`가 담당한다. 단일 종목 예제는 schema 1, 다종목 학습은 schema 2와 [실제 예제](../../argos-lab/DEVELOPMENT.md)를 기준으로 추가한다. 연구 프로젝트는 신뢰한 로컬 코드로 취급한다.
 - `Studies`는 `dataset`과 `features`로 시점별 자료를 준비하고, `portfolio`에서 각 전략의 계좌를 따로 관리한다. PPO 학습은 별도 PyTorch 작업자에서 실행한다. `inference`와 `evaluation`은 전처리와 정책을 고정하고 `Holdouts`가 해당 작업 공간의 평가 이력을 보존한다.
-- `desktop`은 루프백 인터페이스를 제공한다. `Batch`는 조건·시드·시도 예산을 먼저 등록하고 완료한 항목을 재사용한다. 외부 조회는 `app/argos_lab_quotes.py`에서 별도로 확인한다. Lab에 증권사 계정 설정을 전달하지 않는다.
+- `desktop`은 루프백 인터페이스를 제공한다. `Batch`는 조건·시드·시도 예산을 먼저 등록하고 완료한 항목을 재사용한다. 승인한 외부 조회는 `app/argos_lab_dataset_host.py`에서 기본 모의 프로필을 읽어 `app/argos_lab_quotes.py`로 넘긴다. UI와 학습 작업자는 키 값을 받지 않는다.
 - `app/argos_lab_shadow.py`는 읽기 전용 사본과 고정 버전의 추론 구현으로 합성 검증 구간만 재생한다. 임의 프로젝트 가져오기, 정책 승격, 브로커 전송은 지원하지 않는다.
 
-[TaskManager](../../argos-lab/argos_research_lab/runtime.py)는 실험 등록, 승인 버전 대조, 에폭별 중지와 재개, 저장본 무결성 검사를 담당한다. 훈련과 독립 재생은 각각 별도 작업자에서 실행한다. 기존 앱과는 연구 작업 잠금과 사용자가 선택한 v2 내보내기 파일의 ID·지문만 공유한다. 기존 앱이 비공개 패키지를 불러오지 않는다. 작업자의 환경 변수와 일반 파일·네트워크 접근은 제한하지만 검토되지 않은 임의 코드를 안전하게 실행할 수 있는 OS 격리 환경은 제공하지 않는다.
+[TaskManager](../../argos-lab/argos_research_lab/runtime.py)는 실험 등록, 승인 버전 대조, 에폭별 중지와 재개, 저장본 무결성 검사를 담당한다. 훈련과 독립 재생은 각각 별도 작업자에서 실행한다. 기존 앱과 연구 작업 잠금과 사용자가 선택한 v2 내보내기 파일의 ID·지문을 공유한다. 시세 조회용 연결은 수집 호스트가 별도로 관리한다. 작업자의 환경 변수와 일반 파일·네트워크 접근은 제한하지만 검토되지 않은 임의 코드를 안전하게 실행할 수 있는 OS 격리 환경은 제공하지 않는다.
 
 | 현재 코드 | 재사용 및 보완 범위 |
 |---|---|
