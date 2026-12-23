@@ -193,7 +193,7 @@ class ResearchQueue:
             report = self.runtime.run(payload,folder,update,stopping)
             status,detail = "completed","정책 저장 및 검증 결과 대조 완료"
         except Halt as exc:
-            if exc.code in ("ram","vram","paused"):
+            if exc.code in ("ram","vram","paused","busy"):
                 status = "paused"
             detail = str(exc)
         except Exception:

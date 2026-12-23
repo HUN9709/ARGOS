@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from argos_compare import policy, providers
 from app.argos_modules import load
+from app.argos_research_lock import research_lease
 from argos_replay import (FEE, INITIAL, PERIOD, TAX, Portfolio, _account, _digest,
                           baseline, execution, watch)
 from app.argos_timing import moment, normalize_timing, schedule
@@ -246,6 +247,7 @@ def evaluate(days, strategy, seed, period, models):
     return dict(strategy=strategy,seed=seed,period=period,curve=curve,metrics=metrics,trace=trace), journal
 
 
+@research_lease()
 def experiment(scenario="normal", *, progress=lambda p,m: None, dataset=None, recorded=None, timing=None):
     """Train on the first split only. Freeze all checkpoints before evaluating either holdout."""
     if scenario not in ("normal","gap","delay","custom") or (scenario=="custom") != (dataset is not None):

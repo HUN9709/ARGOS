@@ -16,3 +16,7 @@
 [submodule "argos-ai"]
 	path = modules/argos-ai
 	url = ../argos-ai.git
+[submodule "argos-lab"]
+	path = argos-lab
+	url = ../argos-lab.git
+	update = none

@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 from time import monotonic,sleep
 
 from app.argos_modules import directory
+from app.argos_research_lock import ResearchBusy, research_lease
 from app.argos_rl_data import require,pack,comparison
 
 
@@ -16,6 +17,7 @@ def idle_usage():
 
 
 MESSAGES = {
+    "busy":"다른 연구 작업이 끝나면 이어 하기를 선택하세요.",
     "paused":"요청에 따라 학습을 중지했습니다.",
     "ram":"학습 작업의 RAM 상한에 도달했습니다. 최근 완료한 회차까지 보존합니다.",
     "vram":"GPU 메모리가 부족합니다. 다른 GPU 작업을 종료하거나 설정을 조정하세요.",
@@ -90,6 +92,13 @@ class Runtime:
         require(cfg["kronos"]=="off" or info[cfg["kronos"]],MESSAGES["weights"])
 
     def run(self,payload,dest,update,stop):
+        try:
+            with research_lease():
+                return self._run(payload,dest,update,stop)
+        except ResearchBusy as exc:
+            raise Halt("busy") from exc
+
+    def _run(self,payload,dest,update,stop):
         with TemporaryDirectory(prefix="argos-rl-run-") as folder:
             work = Path(folder)
             (work/"input.json").write_bytes(pack(payload))

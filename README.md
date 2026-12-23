@@ -34,6 +34,8 @@ python -B argos_app.py
 
 이미 복제했다면 프로젝트 폴더에서 `git submodule update --init --recursive`로 여섯 모듈을 받으세요. [소스 검증과 Windows 빌드 방법](docs/guide/USAGE.md#소스-실행과-검증)도 제공합니다.
 
+선택 사항인 **ARGOS Lab**은 별도의 비공개 저장소입니다. 위 명령은 Lab을 건너뜁니다. 접근 권한이 있는 연구자는 ARGOS 폴더에서 `git submodule update --init --checkout -- argos-lab`으로 고정된 버전을 받은 뒤 `argos-lab/README.md`를 참고하세요. 상위 저장소를 갱신한 뒤에도 같은 명령으로 Lab 버전을 맞출 수 있습니다.
+
 ### 처음 해볼 실험
 
 **AI 스튜디오 → 학습 실험실 → [순차 검증 실험실](docs/guide/RL_STUDIO.md#순차-검증-실험실)**에서 84일 예시로 시작하세요. 시드별 매매, 체결 전후 계좌, 같은 노출에서의 하방 위험을 비교할 수 있습니다. **기준 전략 비교**에서 현금과 단순 보유 대비 비용 차감 수익률을 확인하세요. 최종 구간은 별도로 한 번만 열 수 있습니다. [화면 보기](docs/images/forward-preview.png)
