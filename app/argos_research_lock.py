@@ -10,6 +10,18 @@ class ResearchBusy(ValueError):
 
 
 @contextmanager
+def observation_priority():
+    """Signal priority to offline learners without ever blocking the observer."""
+    try:
+        marker = tempfile.NamedTemporaryFile(prefix="argos-observe-", suffix=".active")
+    except OSError:
+        yield
+        return
+    with marker:
+        yield
+
+
+@contextmanager
 def research_lease():
     # Same protocol in both standalone repositories. The OS releases on process exit.
     path = Path(tempfile.gettempdir()) / "argos-research-v1.lock"

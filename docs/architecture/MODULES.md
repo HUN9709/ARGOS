@@ -2,7 +2,9 @@
 
 목표는 종목 선정에 쓰는 GPT를 Claude로 바꿔도 SOI 관리자, 매매 판단, 위험 관리, 주문 코드가 그대로 동작하게 하는 것이다. 같은 원칙을 시세 수집, 매매 모델, 장애 진단에도 적용한다.
 
-**[5.4 로컬 사전 개발](../verification/PHASE54_LOCAL_VERIFICATION.md)과 [E~G 통합](../verification/PHASE54_EFG.md)을 검증했다.** [모듈 계약](#45단계-모듈-계약)의 실제 AI 추론과 [키움 모의 장중 수신·주문](../plans/PHASE5_PROTOCOL.md)은 이후 검증 범위다.
+**4.6 후속 설계안**　[사건·판단 입력·사후 결과 계약](EVENT_RESEARCH.md#데이터-계약)을 기준으로 같은 시점에 같은 입력을 재현한다. 아래의 기존 앱 명령과 권한은 유지한다.
+
+**[5.4 로컬 사전 개발](../verification/PHASE54_LOCAL_VERIFICATION.md)과 [E~G 통합](../verification/PHASE54_EFG.md)을 검증했다.** [키움 국내 모의 주문](../verification/PHASE54_KIWOOM.md)은 승인된 고정 규칙의 제한된 시험이다. 새 AI 정책의 모의주문은 별도 검증 대상이다.
 
 [5.7.8 선행 저장소와 5.7.8~5.7.14 호가 연구](DEPTH.md)에서 데이터 모듈이 수신과 압축을, 통합 앱이 저장 한도·시간순 정리와 실험 기록을 담당한다. 투자 모듈은 복원한 시세만으로 평가하고 AI 모듈은 동의한 실험에서만 호출한다.
 

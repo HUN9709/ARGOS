@@ -1,5 +1,7 @@
 # ARGOS 문서 안내
 
+**ARGOS Lab · LAB-01~10 로컬 검증 완료**　[실행법](../argos-lab/README.md) · [알고리즘 개발](../argos-lab/DEVELOPMENT.md) · [검증 결과](verification/ARGOS_LAB_03_10.md) · [단계별 계획과 완료 기준](plans/ARGOS_LAB_PLAN.md) · [클래스 구조와 학습·추론 시퀀스](architecture/ARGOS_LAB.md) · [기존 PPO 실험 사용법](guide/RL_EXPERIMENTS.md)
+
 강화학습 4.6-M~O　[PPO 실험](guide/RL_EXPERIMENTS.md) · [학습 환경 준비](../modules/argos-ai/RL_INSTALL.md) · [모델 크기 대조와 통합 시험](verification/PHASE46_MNO.md)
 
 호가 연구 5.7.8~5.7.14　[30GB 설정과 자동 정리](guide/DEPTH.md) · [저장소와 실험 구조](architecture/DEPTH.md) · [검증 기록](verification/PHASE5714.md)

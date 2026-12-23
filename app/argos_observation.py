@@ -10,6 +10,7 @@ from app.argos_feed import Capture, now, tape
 from app.argos_feed_archive import pack
 from app.argos_observe_store import Hypothetical, Journal
 from app.argos_workers import Job
+from app.argos_research_lock import observation_priority
 
 
 LOCK = "관찰 전용 · 외부 주문·정정·취소 차단"
@@ -320,6 +321,7 @@ class Observation:
         if feed["complete"]:
             self._event(feed["run_id"] + action, self.message)
 
+    @observation_priority()
     def _run(self, action, account, body):
         error = ""
         context = dict(rehearsal=action in _PRACTICE, external=body.get("external", False),

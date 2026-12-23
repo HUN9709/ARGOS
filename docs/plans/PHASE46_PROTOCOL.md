@@ -1,6 +1,8 @@
 # ARGOS 4.6 · 전략 성과와 재현성 검증 계획
 
-**상태 · [합성 검증 완료](../verification/PHASE46_OFFLINE.md) · 실자료 검증과 후보 심사 대기**　[개발 계획](DEVELOPMENT_PLAN.md#46단계--전략-성과와-재현성-검증-계획) · [구조](../architecture/ARCHITECTURE.md#46-전략-검증-구조) · [근거와 수치](../research/RESEARCH_EVIDENCE.md) · [연구 계약](../architecture/MODULES.md#46단계-연구-계약-계획)
+**상태 · [합성 검증 완료](../verification/PHASE46_OFFLINE.md) · 실자료 검증과 후보 심사 대기**　[개발 계획](DEVELOPMENT_PLAN.md#46단계--전략-성과와-재현성-검증-진행-중) · [구조](../architecture/ARCHITECTURE.md#46-전략-검증-구조) · [근거와 수치](../research/RESEARCH_EVIDENCE.md) · [연구 계약](../architecture/MODULES.md#46단계-연구-계약-계획)
+
+[기업 사건과 계좌 단위 검증 설계](../architecture/EVENT_RESEARCH.md#연구와-평가)는 기존 4.6 판정 규칙을 적용한다. 예측 후 재학습은 개발 구간에서만 실험한다. 이미 결과를 보고 전략을 바꾼 기간은 최종 평가에 다시 쓰지 않는다.
 
 목표는 **같은 돈과 정보로 단순한 전략을 썼을 때보다 어느 구성 요소가 얼마나 더 벌거나 덜 잃게 했는지** 판단하는 것이다. 사용자 계좌는 읽기 범위를 승인한 기록의 사본만 제공한다. 연구 프로세스에는 증권사 키·주문 권한·운영 설정 쓰기 권한을 주지 않는다. 모의 계좌에서도 연구와 송신을 분리한다.
 

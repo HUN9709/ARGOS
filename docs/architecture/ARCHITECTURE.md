@@ -4,6 +4,8 @@
 
 **적용 범위** [5.4 로컬 검증](../verification/PHASE54_LOCAL_VERIFICATION.md)에는 모의 채팅과 연구, 주문 없는 관찰과 연습 계좌 대조가 포함된다. [국내 5.4 키움 모의 주문·대조](../verification/PHASE54_KIWOOM.md)는 검증했다. 유료 모델 연결은 별도다. Windows 앱 하나와 독립 실행 가능한 여섯 모듈을 유지한다.
 
+**독립 연구 도구**　[ARGOS Lab](ARGOS_LAB.md)의 [LAB-01~10](../plans/ARGOS_LAB_PLAN.md)은 별도 비공개 서브모듈에서 다종목 학습, 재생, 비교와 독립 연구 화면을 제공한다. 상위 앱은 명시적으로 허용한 정책의 합성 사본을 격리해 추론할 수 있다. 아래 표는 운용 앱에 포함된 기존 PPO 실험에 해당한다.
+
 ## 4.6-M~O 강화학습 실험
 
 [사용 안내](../guide/RL_EXPERIMENTS.md) · [학습 환경](../../modules/argos-ai/RL_INSTALL.md) · [통합 시험](../verification/PHASE46_MNO.md)
