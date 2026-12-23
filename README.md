@@ -36,6 +36,8 @@ python -B argos_app.py
 
 선택 사항인 **ARGOS Lab**은 별도의 비공개 저장소입니다. 위 명령은 Lab을 건너뜁니다. 접근 권한이 있는 연구자는 ARGOS 폴더에서 `git submodule update --init --checkout -- argos-lab`으로 고정된 버전을 받은 뒤 `argos-lab/README.md`를 참고하세요. 상위 저장소를 갱신한 뒤에도 같은 명령으로 Lab 버전을 맞출 수 있습니다.
 
+Lab에서 새 정책을 작성할 때는 [강화학습 알고리즘 개발 지침](https://github.com/HUN9709/argos-lab/blob/41c7d6b3248190ef77241f0595db3dfa4ddcc3db/RL_ALGORITHM_GUIDE.md)을 참고하세요. 단일 종목 Q와 다종목 PPO의 보상을 바꾸고 새 프로세스에서 판단을 재현하는 실습입니다. Windows 실행본은 `ArgosLab.exe --tray`로 알림 영역에서 시작할 수 있습니다. [트레이와 학습 검증 결과](docs/verification/ARGOS_LAB_03_10.md)도 확인할 수 있습니다.
+
 ### 처음 해볼 실험
 
 **AI 스튜디오 → 학습 실험실 → [순차 검증 실험실](docs/guide/RL_STUDIO.md#순차-검증-실험실)**에서 84일 예시로 시작하세요. 시드별 매매, 체결 전후 계좌, 같은 노출에서의 하방 위험을 비교할 수 있습니다. **기준 전략 비교**에서 현금과 단순 보유 대비 비용 차감 수익률을 확인하세요. 최종 구간은 별도로 한 번만 열 수 있습니다. [화면 보기](docs/images/forward-preview.png)
