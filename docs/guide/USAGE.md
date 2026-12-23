@@ -83,7 +83,7 @@ ARGOS는 모의 계좌에서 직접 거래하고, 같은 시세에서 매매 규
 
 ## 저장소 한 번에 받기
 
-[HUN9709/ARGOS](https://github.com/HUN9709/ARGOS)는 6개 모듈을 [Git 서브모듈](../../.gitmodules)로 참조한다. 7개 저장소가 모두 공개되어 있어 GitHub 로그인 없이 아래 명령으로 전체 소스를 받을 수 있다.
+[HUN9709/ARGOS](https://github.com/HUN9709/ARGOS)는 운용 모듈 6개와 [ARGOS Lab](https://github.com/HUN9709/argos-lab)을 [Git 서브모듈](../../.gitmodules)로 참조한다. 상위까지 8개 저장소가 모두 공개되어 있어 GitHub 로그인 없이 아래 명령으로 전체 소스를 받을 수 있다.
 
 ```powershell
 git clone --recurse-submodules https://github.com/HUN9709/ARGOS.git
@@ -91,7 +91,7 @@ Set-Location ARGOS
 git submodule status --recursive
 ```
 
-일반 `git clone`으로 이미 받았다면 상위 저장소 폴더에서 `git submodule update --init --recursive`를 실행한다. 상위 저장소의 ZIP에는 모듈 소스가 포함되지 않는다. [실행과 검증](#소스-실행과-검증)에 개발 환경과 빌드 방법을 정리했다.
+기존 복제본에서는 각 저장소의 작업을 먼저 보관한다. 상위 `main`을 갱신하고 `git submodule update --init --recursive --checkout`으로 7개 참조를 맞춘다. 이전 복제본에서 `git config --local --get submodule.argos-lab.update` 결과가 `none`이면 `git config --local submodule.argos-lab.update checkout`으로 바꿔 이후에도 Lab을 함께 갱신할 수 있다. 상위 저장소의 ZIP에는 모듈 소스가 포함되지 않는다. [실행과 검증](#소스-실행과-검증)에 개발 환경과 빌드 방법을 정리했다.
 
 ## 시세 수집
 
@@ -209,7 +209,7 @@ git submodule status --recursive
 
 ## 모듈별 독립 개발
 
-상위 저장소 `ARGOS`가 아래 6개 Git 서브모듈의 커밋, 통합 시험과 배포를 관리한다. 각 모듈의 저장소 루트에서 `python -B run.py`를 실행하면 인터페이스는 예시 대시보드를 열고 나머지는 예제 결과를 JSON으로 출력한다. 통합 앱은 같은 프로세스에서 모듈을 호출한다.
+상위 저장소 `ARGOS`가 운용 모듈 6개와 연구 도구 1개의 커밋을 고정한다. [ARGOS Lab 전용 안내](https://github.com/HUN9709/argos-lab/blob/main/README.md)에서 연구 환경을 준비한다. 아래 운용 모듈의 저장소 루트에서 `python -B run.py`를 실행하면 인터페이스는 예시 대시보드를 열고 나머지는 예제 결과를 JSON으로 출력한다. 통합 앱은 같은 프로세스에서 모듈을 호출한다.
 
 | 저장소 | 실행 안내 | 개발 지침 | 검증 시나리오 |
 |---|---|---|---|

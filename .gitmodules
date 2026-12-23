@@ -19,4 +19,3 @@
 [submodule "argos-lab"]
 	path = argos-lab
 	url = ../argos-lab.git
-	update = none

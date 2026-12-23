@@ -47,7 +47,7 @@ Lab 0.12의 [데이터셋 관리](../../argos-lab/README.md#데이터셋-관리)
 
 ## 실행 경계와 기존 코드
 
-운용 사용자는 계속 `Argos.exe` 하나를 실행한다. 연구용 [비공개 Lab](https://github.com/HUN9709/argos-lab)은 상위 저장소의 `argos-lab/`에서 버전을 고정한다. [ArgosLab.exe와 CLI](../../argos-lab/README.md)는 같은 연구 제어기를 사용한다. 기본 복제는 기존 여섯 모듈을 받는다. Lab 권한이 있으면 상위에서 `git submodule update --init --checkout -- argos-lab`을 실행한다.
+운용 사용자는 계속 `Argos.exe` 하나를 실행한다. 연구용 [ARGOS Lab](https://github.com/HUN9709/argos-lab)은 상위 저장소의 `argos-lab/`에서 버전을 고정한다. [ArgosLab.exe와 CLI](../../argos-lab/README.md)는 같은 연구 제어기를 사용한다. `git clone --recurse-submodules`는 공개된 모듈 6개와 Lab을 함께 받는다. 기존 복제본에서 Lab만 고정 버전에 맞추려면 상위에서 `git submodule update --init --checkout -- argos-lab`을 실행한다.
 
 ### 실행 경계
 

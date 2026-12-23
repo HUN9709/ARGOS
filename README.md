@@ -42,11 +42,11 @@ Set-Location ARGOS
 .\.venv\Scripts\python.exe -B argos_app.py
 ```
 
-이미 복제했다면 프로젝트 폴더에서 `git submodule update --init --recursive`로 여섯 모듈을 받으세요. [소스 검증과 Windows 빌드 방법](docs/guide/USAGE.md#소스-실행과-검증)도 제공합니다.
+위 명령은 공개 저장소인 운용 모듈 6개와 [ARGOS Lab](https://github.com/HUN9709/argos-lab)을 함께 받습니다. 로그인 없이 복제할 수 있습니다. [소스 검증과 Windows 빌드 방법](docs/guide/USAGE.md#소스-실행과-검증)도 제공합니다.
 
-선택 사항인 **ARGOS Lab**은 별도의 비공개 저장소입니다. 위 명령은 Lab을 건너뜁니다. 접근 권한이 있는 연구자는 ARGOS 폴더에서 `git submodule update --init --checkout -- argos-lab`으로 고정된 버전을 받은 뒤 `argos-lab/README.md`를 참고하세요. 상위 저장소를 갱신한 뒤에도 같은 명령으로 Lab 버전을 맞출 수 있습니다.
+기존 복제본에서는 작업 중인 변경을 먼저 보관한 뒤 상위 `main`을 갱신하고 `git submodule update --init --recursive --checkout`을 실행하세요. 이전 설정이 Lab을 건너뛰던 경우에도 고정된 버전을 받습니다. [Lab 설치 방법](https://github.com/HUN9709/argos-lab/blob/2899d6d3e68b7eefa3373233ee91d737c8c8f3e5/README.md)을 따라 별도 연구 환경을 준비할 수 있습니다.
 
-Lab에서 새 정책을 작성할 때는 [강화학습 알고리즘 개발 지침](https://github.com/HUN9709/argos-lab/blob/b124c853d5a6322ac8a3767ea0adeb3d3144818c/RL_ALGORITHM_GUIDE.md)을 참고하세요. 단일 종목 Q와 다종목 PPO의 보상을 바꾸고 새 프로세스에서 판단을 재현하는 실습입니다. Windows 실행본은 `ArgosLab.exe --tray`로 알림 영역에서 시작할 수 있습니다. [트레이와 학습 검증 결과](docs/verification/ARGOS_LAB_03_10.md)도 확인할 수 있습니다.
+Lab에서 새 정책을 작성할 때는 [강화학습 알고리즘 개발 지침](https://github.com/HUN9709/argos-lab/blob/2899d6d3e68b7eefa3373233ee91d737c8c8f3e5/RL_ALGORITHM_GUIDE.md)을 참고하세요. Q·PPO 보상 교체, Z-score 처리 순서와 `Execute()` 입력을 설명합니다. [단일 종목 일봉 PPO 실습](https://github.com/HUN9709/argos-lab/blob/2899d6d3e68b7eefa3373233ee91d737c8c8f3e5/DEVELOPMENT.md#단일-종목-일봉-ppo-인수-시험)에서는 학습 후 단건 추론과 기간 재생을 대조합니다. Windows 실행본은 `ArgosLab.exe --tray`로 알림 영역에서 시작할 수 있습니다. [트레이와 학습 검증 결과](docs/verification/ARGOS_LAB_03_10.md)도 확인할 수 있습니다.
 
 ### 처음 해볼 실험
 
